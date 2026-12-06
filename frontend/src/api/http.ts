@@ -67,14 +67,47 @@ http.interceptors.request.use(async (config) => {
 
 type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
+export const NATIVE_AUTH_REQUEST_TIMEOUT_MS = 10_000;
+
 let refreshing: Promise<void> | null = null;
+let nativeLogoutsInProgress = 0;
+
+export async function beginNativeLogout(): Promise<{
+  refreshCompleted: boolean;
+  end: () => void;
+}> {
+  nativeLogoutsInProgress += 1;
+  let refreshCompleted = true;
+  try {
+    await refreshing;
+  } catch {
+    refreshCompleted = false;
+  }
+
+  let ended = false;
+  return {
+    refreshCompleted,
+    end: () => {
+      if (ended) return;
+      ended = true;
+      nativeLogoutsInProgress -= 1;
+    },
+  };
+}
 
 function refreshSession(): Promise<void> {
   if (isNativePlatform()) {
+    if (nativeLogoutsInProgress > 0) {
+      return Promise.reject(new Error("Native logout is in progress."));
+    }
     refreshing ??= getNativeTokens().then((tokens) => {
       if (!tokens) throw new Error("Native authentication session is missing.");
       return http
-        .post<{ access: string; refresh: string }>("/api/v1/auth/native/refresh/", { refresh: tokens.refresh })
+        .post<{ access: string; refresh: string }>(
+          "/api/v1/auth/native/refresh/",
+          { refresh: tokens.refresh },
+          { timeout: NATIVE_AUTH_REQUEST_TIMEOUT_MS },
+        )
         .then(({ data }) => setNativeTokens(data));
     }).finally(() => {
       refreshing = null;
@@ -100,15 +133,18 @@ http.interceptors.response.use(
 
     if (!canRetry) return Promise.reject(error);
 
+    if (isNativePlatform() && nativeLogoutsInProgress > 0) return Promise.reject(error);
+
     config._retried = true;
     try {
       await refreshSession();
     } catch {
-      if (isNativePlatform()) {
+      if (isNativePlatform() && nativeLogoutsInProgress === 0) {
         await clearNativeTokens();
       }
       return Promise.reject(error);
     }
+    if (isNativePlatform() && nativeLogoutsInProgress > 0) return Promise.reject(error);
     return http(config);
   },
 );

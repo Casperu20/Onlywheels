@@ -1,9 +1,11 @@
 import { ArrowUpRight, Car, Heart, LogOut, Package, UserRound, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { PrivacySection, useLogout, useMe } from "@/features/auth";
+import { isNativePlatform } from "@/lib/native";
 import { useLocale } from "@/lib/useLocale";
 import { cn } from "@/lib/utils";
 
@@ -38,7 +40,15 @@ export function AccountPage() {
         <Button
           variant="secondary"
           disabled={logout.isPending}
-          onClick={() => logout.mutate(undefined, { onSettled: () => navigate("/", { replace: true }) })}
+          onClick={() =>
+            logout.mutate(undefined, {
+              onError: () =>
+                toast.error(
+                  isNativePlatform() ? t("account.nativeLogoutUnconfirmed") : t("auth.genericError"),
+                ),
+              onSettled: () => navigate("/", { replace: true }),
+            })
+          }
         >
           <LogOut aria-hidden /> {t("account.logout")}
         </Button>

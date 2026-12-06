@@ -20,5 +20,7 @@ if (typeof globalThis.localStorage === "undefined") {
 }
 
 beforeAll(async () => {
-  await i18n.changeLanguage("ro");
+  if (typeof document !== "undefined") {
+    await i18n.changeLanguage("ro");
+  }
 });

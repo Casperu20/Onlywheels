@@ -1,4 +1,4 @@
-import { apiClient } from "@/api/http";
+import { apiClient, beginNativeLogout, NATIVE_AUTH_REQUEST_TIMEOUT_MS } from "@/api/http";
 import { clearNativeTokens, getNativeTokens, isNativePlatform, setNativeTokens } from "@/lib/native";
 
 // Hand-written until the orval client is generated; keep in sync with apps/accounts/serializers.py.
@@ -69,15 +69,28 @@ export const authApi = {
   },
   logout: async () => {
     if (!isNativePlatform()) return apiClient<void>({ url: `${AUTH}/logout/`, method: "POST" });
-    const tokens = await getNativeTokens();
+    const nativeLogout = await beginNativeLogout();
     try {
-      return await apiClient<void>({
+      const tokens = await (async () => {
+        try {
+          return nativeLogout.refreshCompleted ? await getNativeTokens() : null;
+        } finally {
+          await clearNativeTokens();
+        }
+      })();
+      if (!nativeLogout.refreshCompleted) {
+        throw new Error("Server-side logout could not be confirmed because the active token refresh failed.");
+      }
+      if (!tokens) return;
+
+      return apiClient<void>({
         url: `${AUTH}/native/logout/`,
         method: "POST",
-        data: { refresh: tokens?.refresh },
+        data: { refresh: tokens.refresh },
+        timeout: NATIVE_AUTH_REQUEST_TIMEOUT_MS,
       });
     } finally {
-      await clearNativeTokens();
+      nativeLogout.end();
     }
   },
   requestPasswordReset: (email: string) =>

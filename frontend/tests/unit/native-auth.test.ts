@@ -191,6 +191,109 @@ describe("native authentication sessions", () => {
     expect(JSON.parse(storedTokens ?? "null")).toEqual({ access: "access-new", refresh: "refresh-new" });
   });
 
+  it("waits for an active refresh before logout and does not retry pending requests", async () => {
+    const requests: InternalAxiosRequestConfig[] = [];
+    let refreshConfig: InternalAxiosRequestConfig | undefined;
+    let resolveRefresh: ((value: AxiosResponse) => void) | undefined;
+    let markRefreshStarted: (() => void) | undefined;
+    const refreshStarted = new Promise<void>((resolve) => {
+      markRefreshStarted = resolve;
+    });
+
+    useAdapter(async (config) => {
+      requests.push(config);
+      if (config.url === "/api/v1/auth/native/refresh/") {
+        refreshConfig = config;
+        markRefreshStarted?.();
+        return new Promise<AxiosResponse>((resolve) => {
+          resolveRefresh = resolve;
+        });
+      }
+      if (config.url === "/protected/profile") return rejected(config);
+      return response(config, { ok: true });
+    });
+
+    const protectedRequest = http.get("/protected/profile");
+    await refreshStarted;
+    const logout = authApi.logout();
+    if (!refreshConfig || !resolveRefresh) throw new Error("Native token refresh did not start.");
+    resolveRefresh(response(refreshConfig, { access: "access-new", refresh: "refresh-new" }));
+
+    await expect(protectedRequest).rejects.toMatchObject({ response: { status: 401 } });
+    await expect(logout).resolves.toEqual({ ok: true });
+
+    expect(requests.map(({ url }) => url)).toEqual([
+      "/protected/profile",
+      "/api/v1/auth/native/refresh/",
+      "/api/v1/auth/native/logout/",
+    ]);
+    expect(JSON.parse(requests[2].data as string)).toEqual({ refresh: "refresh-new" });
+    expect(storedTokens).toBeNull();
+  });
+
+  it("clears local credentials and skips server logout when an active refresh fails", async () => {
+    const requests: InternalAxiosRequestConfig[] = [];
+    let failRefresh: (() => void) | undefined;
+    let markRefreshStarted: (() => void) | undefined;
+    const refreshStarted = new Promise<void>((resolve) => {
+      markRefreshStarted = resolve;
+    });
+
+    useAdapter(async (config) => {
+      requests.push(config);
+      if (config.url === "/api/v1/auth/native/refresh/") {
+        expect(config.timeout).toBe(10_000);
+        markRefreshStarted?.();
+        return new Promise<AxiosResponse>((_resolve, reject) => {
+          failRefresh = () => reject(new AxiosError("Refresh timed out", "ECONNABORTED", config));
+        });
+      }
+      if (config.url === "/protected/profile") return rejected(config);
+      return response(config, { ok: true });
+    });
+
+    const protectedRequest = http.get("/protected/profile");
+    await refreshStarted;
+    const logout = authApi.logout();
+    if (!failRefresh) throw new Error("Native token refresh did not start.");
+    failRefresh();
+
+    await expect(protectedRequest).rejects.toMatchObject({ response: { status: 401 } });
+    await expect(logout).rejects.toThrow("Server-side logout could not be confirmed");
+
+    expect(requests.map(({ url }) => url)).toEqual(["/protected/profile", "/api/v1/auth/native/refresh/"]);
+    expect(storedTokens).toBeNull();
+  });
+
+  it("clears native credentials before awaiting the server logout response", async () => {
+    let logoutConfig: InternalAxiosRequestConfig | undefined;
+    let resolveLogout: ((value: AxiosResponse) => void) | undefined;
+    let markLogoutStarted: (() => void) | undefined;
+    const logoutStarted = new Promise<void>((resolve) => {
+      markLogoutStarted = resolve;
+    });
+
+    useAdapter(async (config) => {
+      if (config.url === "/api/v1/auth/native/logout/") {
+        logoutConfig = config;
+        markLogoutStarted?.();
+        return new Promise<AxiosResponse>((resolve) => {
+          resolveLogout = resolve;
+        });
+      }
+      return response(config, {});
+    });
+
+    const logout = authApi.logout();
+    await logoutStarted;
+    expect(storedTokens).toBeNull();
+    if (!logoutConfig || !resolveLogout) throw new Error("Native logout request did not start.");
+    expect(logoutConfig.timeout).toBe(10_000);
+    resolveLogout(response(logoutConfig, { ok: true }));
+
+    await expect(logout).resolves.toEqual({ ok: true });
+  });
+
   it("clears native credentials after logout even when the server rejects the request", async () => {
     const requests: InternalAxiosRequestConfig[] = [];
     useAdapter(async (config) => {

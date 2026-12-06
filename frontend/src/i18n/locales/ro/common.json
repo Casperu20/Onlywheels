@@ -169,7 +169,8 @@
     "eyebrow": "Contul meu",
     "greeting": "Salut, {{name}}!",
     "memberSince": "Membru din",
-    "logout": "Ieși din cont"
+    "logout": "Ieși din cont",
+    "nativeLogoutUnconfirmed": "Deconectarea de pe server nu a putut fi confirmată."
   },
   "privacy": {
     "title": "Datele tale",

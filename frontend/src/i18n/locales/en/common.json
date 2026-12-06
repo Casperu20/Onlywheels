@@ -169,7 +169,8 @@
     "eyebrow": "My account",
     "greeting": "Hi, {{name}}!",
     "memberSince": "Member since",
-    "logout": "Log out"
+    "logout": "Log out",
+    "nativeLogoutUnconfirmed": "Server-side logout could not be confirmed."
   },
   "privacy": {
     "title": "Your data",
