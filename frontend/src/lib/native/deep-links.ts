@@ -4,10 +4,10 @@ import { AppLauncher } from "@capacitor/app-launcher";
 import { isNativePlatform } from "./auth-storage";
 
 const ORDER_NUMBER_PATTERN = /^[A-Z0-9-]{1,32}$/i;
-const SUCCESS_SCHEME = "onlywheels:";
-const SUCCESS_HOST = "checkout";
+const CHECKOUT_SCHEME = "onlywheels:";
+const CHECKOUT_HOST = "checkout";
 
-export function parseCheckoutSuccessUrl(rawUrl: string): string | null {
+export function parseCheckoutReturnUrl(rawUrl: string): string | null {
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -18,9 +18,9 @@ export function parseCheckoutSuccessUrl(rawUrl: string): string | null {
   const orders = url.searchParams.getAll("order");
   const orderNumber = orders[0];
   if (
-    url.protocol !== SUCCESS_SCHEME ||
-    url.hostname !== SUCCESS_HOST ||
-    url.pathname !== "/success" ||
+    url.protocol !== CHECKOUT_SCHEME ||
+    url.hostname !== CHECKOUT_HOST ||
+    !["/success", "/cancel"].includes(url.pathname) ||
     url.port ||
     url.username ||
     url.password ||
@@ -32,11 +32,14 @@ export function parseCheckoutSuccessUrl(rawUrl: string): string | null {
     return null;
   }
 
-  return `/checkout/success?order=${encodeURIComponent(orderNumber)}`;
+  if (url.pathname === "/success") {
+    return `/checkout/success?order=${encodeURIComponent(orderNumber)}`;
+  }
+  return `/account/orders/${encodeURIComponent(orderNumber)}?payment=cancelled`;
 }
 
 export function handleCheckoutDeepLink(url: string, navigate: (path: string) => void): void {
-  const path = parseCheckoutSuccessUrl(url);
+  const path = parseCheckoutReturnUrl(url);
   if (path) navigate(path);
 }
 
@@ -89,7 +92,7 @@ export async function openCheckoutSuccessLink(orderNumber: string): Promise<void
     throw new Error("Cannot open a checkout return link for an invalid order number.");
   }
   await AppLauncher.openUrl({
-    url: `${SUCCESS_SCHEME}//${SUCCESS_HOST}/success?order=${encodeURIComponent(orderNumber)}`,
+    url: `${CHECKOUT_SCHEME}//${CHECKOUT_HOST}/success?order=${encodeURIComponent(orderNumber)}`,
   });
 }
 

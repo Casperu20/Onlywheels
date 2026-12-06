@@ -12,6 +12,12 @@ class CheckoutSession:
     url: str
 
 
+@dataclass(frozen=True)
+class CheckoutReturnUrls:
+    success_url: str
+    cancel_url: str
+
+
 class PaymentProviderError(APIException):
     status_code = 502
     default_detail = "Payment provider could not start checkout."
@@ -24,4 +30,6 @@ class PaymentProvider(ABC):
     name: str
 
     @abstractmethod
-    def create_checkout(self, order: Order) -> CheckoutSession: ...
+    def create_checkout(
+        self, order: Order, *, return_urls: CheckoutReturnUrls | None = None
+    ) -> CheckoutSession: ...

@@ -6,6 +6,7 @@ import time
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 import jwt
 import pytest
@@ -93,7 +94,47 @@ def stripe_payment(auth_client, order, settings) -> Payment:
         response = auth_client.post(f"/api/v1/orders/{order.number}/pay/")
     assert response.json()["checkout_url"] == session.url
     assert create.call_args.kwargs["line_items"][0]["price_data"]["unit_amount"] == 82500
+    assert create.call_args.kwargs["success_url"] == f"{settings.FRONTEND_URL}/checkout/success?order={order.number}"
+    assert create.call_args.kwargs["cancel_url"] == (
+        f"{settings.FRONTEND_URL}/account/orders/{order.number}?payment=cancelled"
+    )
     return Payment.objects.get(session_id="cs_test_1")
+
+
+def test_native_stripe_checkout_uses_https_app_return_urls(auth_client, order, settings):
+    settings.PAYMENT_PROVIDER = "stripe"
+    settings.SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    session = SimpleNamespace(id="cs_test_native", url="https://checkout.stripe.com/c/pay/cs_test_native")
+    with patch("stripe.checkout.Session.create", return_value=session) as create:
+        response = auth_client.post(
+            f"/api/v1/orders/{order.number}/pay/",
+            {"native_return": True},
+            format="json",
+            HTTP_X_FORWARDED_PROTO="https",
+        )
+
+    assert response.status_code == 200
+    success_url = urlsplit(create.call_args.kwargs["success_url"])
+    cancel_url = urlsplit(create.call_args.kwargs["cancel_url"])
+    assert success_url.scheme == cancel_url.scheme == "https"
+    assert success_url.path == f"/api/v1/payments/stripe/return/{order.number}/success/"
+    assert cancel_url.path == f"/api/v1/payments/stripe/return/{order.number}/cancel/"
+
+
+@pytest.mark.parametrize(
+    ("result", "deep_link"),
+    [
+        ("success", "success"),
+        ("cancel", "cancel"),
+    ],
+)
+def test_stripe_checkout_return_redirects_to_app_without_changing_payment(api_client, order, result, deep_link):
+    response = api_client.get(f"/api/v1/payments/stripe/return/{order.number}/{result}/")
+
+    assert response.status_code == 302
+    assert response["Location"] == f"onlywheels://checkout/{deep_link}?order={order.number}"
+    order.refresh_from_db()
+    assert order.status == Order.Status.PENDING_PAYMENT
 
 
 def test_stripe_webhook_marks_order_paid_once(api_client, stripe_payment):

@@ -1,4 +1,5 @@
 from django.db.models import Prefetch
+from django.urls import reverse
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, status, viewsets
@@ -10,6 +11,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.cart import services as cart_services
+from apps.payments.providers import CheckoutReturnUrls
 from apps.payments.services import start_checkout
 
 from . import services
@@ -18,6 +20,7 @@ from .serializers import (
     CheckoutSerializer,
     CheckoutSessionSerializer,
     OrderDetailSerializer,
+    OrderPayRequestSerializer,
     OrderSerializer,
     QuoteRequestSerializer,
     QuoteSerializer,
@@ -85,17 +88,37 @@ class OrderViewSet(
         order = self.get_queryset().get(pk=order.pk)
         return Response(OrderDetailSerializer(order).data, status=status.HTTP_201_CREATED)
 
-    @extend_schema(request=None, responses=CheckoutSessionSerializer)
+    @extend_schema(request=OrderPayRequestSerializer, responses=CheckoutSessionSerializer)
     @action(detail=True, methods=["post"])
     def pay(self, request, number=None):
         """Start (or restart) the online payment; redirect the browser to `checkout_url`."""
+        serializer = OrderPayRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         order = self.get_object()
         if order.payment_method != Order.PaymentMethod.CARD_ONLINE:
             raise ValidationError({"non_field_errors": ["Only card orders can be paid online."]})
         reservation_valid = order.reserved_until and order.reserved_until > timezone.now()
         if order.status != Order.Status.PENDING_PAYMENT or not reservation_valid:
             raise ValidationError({"non_field_errors": ["This order can no longer be paid."]})
-        session = start_checkout(order)
+        return_urls = None
+        if serializer.validated_data["native_return"]:
+            if not request.is_secure():
+                raise ValidationError({"native_return": ["Android checkout returns require HTTPS."]})
+            return_urls = CheckoutReturnUrls(
+                success_url=request.build_absolute_uri(
+                    reverse(
+                        "stripe-checkout-return",
+                        kwargs={"order_number": order.number, "result": "success"},
+                    )
+                ),
+                cancel_url=request.build_absolute_uri(
+                    reverse(
+                        "stripe-checkout-return",
+                        kwargs={"order_number": order.number, "result": "cancel"},
+                    )
+                ),
+            )
+        session = start_checkout(order, return_urls=return_urls)
         return Response(CheckoutSessionSerializer({"checkout_url": session.url}).data)
 
     @extend_schema(request=None, responses=OrderDetailSerializer)

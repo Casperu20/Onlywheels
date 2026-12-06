@@ -1,7 +1,11 @@
+import re
+from urllib.parse import urlencode
+
 import stripe
 from django.conf import settings
-from django.http import Http404
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404
+from django.views.decorators.http import require_GET
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -11,6 +15,21 @@ from rest_framework.views import APIView
 from apps.orders.models import Order
 
 from . import services
+
+ORDER_NUMBER_PATTERN = re.compile(r"[A-Z0-9-]{1,32}", re.IGNORECASE)
+
+
+@require_GET
+def stripe_checkout_return(_request: HttpRequest, order_number: str, result: str) -> HttpResponse:
+    if result not in {"success", "cancel"} or not ORDER_NUMBER_PATTERN.fullmatch(order_number):
+        raise Http404
+
+    order = get_object_or_404(Order, number=order_number, payment_method=Order.PaymentMethod.CARD_ONLINE)
+    path = "success" if result == "success" else "cancel"
+    response = HttpResponse(status=302)
+    response["Location"] = f"onlywheels://checkout/{path}?{urlencode({'order': order.number})}"
+    response["Cache-Control"] = "no-store"
+    return response
 
 
 @extend_schema(exclude=True)

@@ -76,7 +76,7 @@ export function OrderDetailPage() {
   const locale = useLocale();
   const { number = "" } = useParams();
   const [params] = useSearchParams();
-  const { data: order, isPending, isError } = useOrder(number);
+  const { data: order, isPending, isError } = useOrder(number, { pollWhilePending: true });
   const pay = usePayOrder();
   const cancel = useCancelOrder();
   const downloadInvoice = useDownloadInvoice();

@@ -10,7 +10,7 @@ import type {
 } from "@/api/generated/model";
 import { apiClient } from "@/api/http";
 import type { Paginated } from "@/features/catalog/api";
-import { startCheckoutNavigation } from "@/lib/native";
+import { isNativePlatform, startCheckoutNavigation } from "@/lib/native";
 
 // Canonical types derived from the OpenAPI schema (src/api/generated/model).
 export type OrderStatus = OrderStatusEnum;
@@ -96,7 +96,12 @@ const INVOICE_BASE = "/api/v1/invoices";
 export const ordersApi = {
   list: (page = 1) => apiClient<Paginated<OrderSummary>>({ url: `${BASE}/`, method: "GET", params: { page } }),
   get: (number: string) => apiClient<OrderDetail>({ url: `${BASE}/${number}/`, method: "GET" }),
-  pay: (number: string) => apiClient<{ checkout_url: string }>({ url: `${BASE}/${number}/pay/`, method: "POST" }),
+  pay: (number: string) =>
+    apiClient<{ checkout_url: string }>({
+      url: `${BASE}/${number}/pay/`,
+      method: "POST",
+      data: isNativePlatform() ? { native_return: true } : undefined,
+    }),
   cancel: (number: string) => apiClient<OrderDetail>({ url: `${BASE}/${number}/cancel/`, method: "POST" }),
   downloadInvoice: (number: string) =>
     apiClient<Blob>({

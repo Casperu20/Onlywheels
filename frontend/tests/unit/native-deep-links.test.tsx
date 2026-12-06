@@ -9,8 +9,9 @@ import { ordersApi, type OrderDetail } from "@/features/orders";
 import { CheckoutSuccessPage, FakePayPage, OrderDetailPage } from "@/routes/OrderPages";
 import {
   getNativeFakePaymentPath,
+  handleCheckoutDeepLink,
   openCheckoutSuccessLink,
-  parseCheckoutSuccessUrl,
+  parseCheckoutReturnUrl,
   registerDeepLinkListener,
   startCheckoutNavigation,
 } from "@/lib/native/deep-links";
@@ -91,9 +92,12 @@ afterEach(() => {
 });
 
 describe("native checkout deep links", () => {
-  it("accepts only a well-formed checkout success link and maps it to the app route", () => {
-    expect(parseCheckoutSuccessUrl(`onlywheels://checkout/success?order=${orderNumber}`)).toBe(
+  it("maps valid Stripe success and cancellation links to app routes", () => {
+    expect(parseCheckoutReturnUrl(`onlywheels://checkout/success?order=${orderNumber}`)).toBe(
       `/checkout/success?order=${orderNumber}`,
+    );
+    expect(parseCheckoutReturnUrl(`onlywheels://checkout/cancel?order=${orderNumber}`)).toBe(
+      `/account/orders/${orderNumber}?payment=cancelled`,
     );
   });
 
@@ -105,7 +109,15 @@ describe("native checkout deep links", () => {
     `onlywheels://checkout/success?order=${orderNumber}&order=OW260616-DEF456`,
     "onlywheels://checkout/success?order=invalid%20order",
   ])("rejects an unrelated or invalid link: %s", (url) => {
-    expect(parseCheckoutSuccessUrl(url)).toBeNull();
+    expect(parseCheckoutReturnUrl(url)).toBeNull();
+  });
+
+  it("routes cancellation links to the order detail page", () => {
+    const navigate = vi.fn();
+
+    handleCheckoutDeepLink(`onlywheels://checkout/cancel?order=${orderNumber}`, navigate);
+
+    expect(navigate).toHaveBeenCalledWith(`/account/orders/${orderNumber}?payment=cancelled`);
   });
 
   it("handles both cold-start launch URLs and warm appUrlOpen events", async () => {
@@ -235,6 +247,42 @@ describe("native checkout deep links", () => {
     });
     expect(await screen.findByText("Success route reached")).toBeInTheDocument();
   });
+
+  it("refreshes a pending order detail until the payment webhook confirms it", async () => {
+    const getOrder = vi
+      .spyOn(ordersApi, "get")
+      .mockResolvedValueOnce({
+        ...pendingOrder,
+        reserved_until: "2026-06-15T10:30:00Z",
+      })
+      .mockResolvedValueOnce({
+        ...pendingOrder,
+        status: "paid",
+        paid_at: "2026-06-15T10:05:00Z",
+        can_pay: false,
+        can_cancel: false,
+      });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[`/account/orders/${orderNumber}`]}>
+          <Routes>
+            <Route path="/account/orders/:number" element={<OrderDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole("button", { name: i18n.t("checkout.pay") })).toBeInTheDocument();
+    await waitFor(
+      () => expect(screen.queryByRole("button", { name: i18n.t("checkout.pay") })).not.toBeInTheDocument(),
+      { timeout: 4000 },
+    );
+    expect(getOrder).toHaveBeenCalledTimes(2);
+
+    view.unmount();
+    queryClient.clear();
+  }, 6000);
 
   it("routes OrderDetailPage retry payment in-app on native when FakeProvider is active", async () => {
     vi.spyOn(ordersApi, "get").mockResolvedValue({

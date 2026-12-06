@@ -13,7 +13,7 @@ export {
   handleCheckoutDeepLink,
   openCheckoutSuccessLink,
   openNativeCheckout,
-  parseCheckoutSuccessUrl,
+  parseCheckoutReturnUrl,
   registerDeepLinkListener,
   startCheckoutNavigation,
 } from "./deep-links";

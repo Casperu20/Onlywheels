@@ -19,20 +19,20 @@ from apps.orders.models import Order
 from apps.orders.services import mark_paid
 
 from .models import Payment, WebhookEvent
-from .providers import CheckoutSession, get_provider
+from .providers import CheckoutReturnUrls, CheckoutSession, get_provider
 from .providers.stripe_provider import to_minor_units
 
 logger = logging.getLogger(__name__)
 
 
 @transaction.atomic
-def start_checkout(order: Order) -> CheckoutSession:
+def start_checkout(order: Order, *, return_urls: CheckoutReturnUrls | None = None) -> CheckoutSession:
     provider = get_provider()
     min_reserved_until = timezone.now() + timedelta(minutes=settings.ORDER_RESERVATION_MINUTES)
     if order.reserved_until is None or order.reserved_until < min_reserved_until:
         order.reserved_until = min_reserved_until
         order.save(update_fields=["reserved_until", "updated_at"])
-    session = provider.create_checkout(order)
+    session = provider.create_checkout(order, return_urls=return_urls)
     Payment.objects.create(
         order=order,
         provider=provider.name,

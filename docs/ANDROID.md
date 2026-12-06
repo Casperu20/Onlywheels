@@ -60,6 +60,8 @@ Pick one option:
       Django locally, point the tunnel at `http://localhost:8000`, and note the `https://...` address it gives you.
 
 Do not use a self-signed certificate and do not turn off TLS checks.
+The local development settings trust `X-Forwarded-Proto` from the tunnel so Django generates HTTPS media URLs.
+Use this only behind a trusted tunnel; do not expose Django's development server directly.
 
 Then update `backend/.env` on the machine that runs that backend:
 
@@ -81,6 +83,10 @@ Then update `backend/.env` on the machine that runs that backend:
 - [ ] Restart Django.
 - [ ] Check from the phone's browser that `https://<your-backend>/api/v1/health/` responds. If the phone cannot open it, the
       app cannot either.
+
+For the smooth in-app checkout demo, use the fake provider. Stripe test checkout opens an external browser, then its
+HTTPS backend callback returns the user to the app. Payment status still comes only from Stripe's webhook; the app
+refreshes the order while payment is pending. Keep `FRONTEND_URL` set to the normal web address for browser checkout.
 
 ## 3. Point the app at the backend
 

@@ -4,7 +4,7 @@ from django.conf import settings
 
 from apps.orders.models import Order
 
-from .base import CheckoutSession, PaymentProvider
+from .base import CheckoutReturnUrls, CheckoutSession, PaymentProvider
 
 
 class FakeProvider(PaymentProvider):
@@ -12,7 +12,7 @@ class FakeProvider(PaymentProvider):
 
     name = "fake"
 
-    def create_checkout(self, order: Order) -> CheckoutSession:
+    def create_checkout(self, order: Order, *, return_urls: CheckoutReturnUrls | None = None) -> CheckoutSession:
         return CheckoutSession(
             session_id=f"fake_{uuid.uuid4().hex}",
             url=f"{settings.FRONTEND_URL}/checkout/fake-pay?order={order.number}",

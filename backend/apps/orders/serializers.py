@@ -203,3 +203,7 @@ class OrderDetailSerializer(OrderSerializer):
 
 class CheckoutSessionSerializer(serializers.Serializer):
     checkout_url = serializers.CharField()
+
+
+class OrderPayRequestSerializer(serializers.Serializer):
+    native_return = serializers.BooleanField(required=False, default=False)

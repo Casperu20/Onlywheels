@@ -1,6 +1,6 @@
 from django.conf import settings
 
-from .base import CheckoutSession, PaymentProvider
+from .base import CheckoutReturnUrls, CheckoutSession, PaymentProvider
 from .fake import FakeProvider
 from .netopia import NetopiaProvider
 from .stripe_provider import StripeProvider
@@ -16,4 +16,4 @@ def get_provider() -> PaymentProvider:
     return PROVIDERS[settings.PAYMENT_PROVIDER]()
 
 
-__all__ = ["CheckoutSession", "PaymentProvider", "get_provider"]
+__all__ = ["CheckoutReturnUrls", "CheckoutSession", "PaymentProvider", "get_provider"]

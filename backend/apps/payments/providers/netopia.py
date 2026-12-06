@@ -7,13 +7,13 @@ from django.utils import timezone
 
 from apps.orders.models import Order
 
-from .base import CheckoutSession, PaymentProvider, PaymentProviderError
+from .base import CheckoutReturnUrls, CheckoutSession, PaymentProvider, PaymentProviderError
 
 
 class NetopiaProvider(PaymentProvider):
     name = "netopia"
 
-    def create_checkout(self, order: Order) -> CheckoutSession:
+    def create_checkout(self, order: Order, *, return_urls: CheckoutReturnUrls | None = None) -> CheckoutSession:
         mode = settings.NETOPIA_MODE
         api_urls = {
             "sandbox": "https://secure.sandbox.netopia-payments.com/payment/card/start",
