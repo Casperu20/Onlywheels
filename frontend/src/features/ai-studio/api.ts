@@ -98,10 +98,11 @@ export function useStudioInfo() {
   return useQuery({ queryKey: keys.studio, queryFn: aiStudioApi.studio });
 }
 
-export function useGenerations() {
+export function useGenerations(enabled = true) {
   return useQuery({
     queryKey: keys.generations,
     queryFn: aiStudioApi.list,
+    enabled,
     placeholderData: keepPreviousData,
     // Poll only while something is still being generated.
     refetchInterval: (query) => (query.state.data?.some((g) => isActive(g.status)) ? 2000 : false),

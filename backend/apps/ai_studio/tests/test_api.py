@@ -104,6 +104,8 @@ def test_chat_uses_owned_car_fitment_and_selected_catalogue_wheel(client, settin
     settings.AZURE_OPENAI_API_KEY = "test-api-key"
     settings.AI_STUDIO_CHAT_MAX_OUTPUT_TOKENS = 400
     generation = make_generation(name="G20")
+    generation.fitment.notes = "Imported from Wheel-Size API"
+    generation.fitment.save(update_fields=["notes", "updated_at"])
     vehicle = UserVehicle.objects.create(user=user, generation=generation)
     variant = make_variant(make_product(type=ProductType.WHEEL, name="CH-R"))
     provider_response = Mock(ok=True)
@@ -129,6 +131,8 @@ def test_chat_uses_owned_car_fitment_and_selected_catalogue_wheel(client, settin
     context_text = request_payload["input"][0]["content"]
     assert '"make": "BMW"' in context_text
     assert '"model": "Seria 3"' in context_text
+    assert '"source": "Wheel-Size API"' in context_text
+    assert "may aggregate multiple engine variants" in context_text
     assert "not proof of road legality or homologation" in context_text
     assert variant.sku in context_text
 

@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  CarFront,
   ChevronRight,
   Disc3,
   Download,
@@ -53,24 +54,68 @@ const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
 export function AIStudioPage() {
   const { t } = useTranslation();
   const info = useStudioInfo();
-  const generations = useGenerations();
+  const [mode, setMode] = useState<"generate" | "ask">("generate");
+  const chatViewActive = Boolean(
+    info.data?.chat_enabled && (mode === "ask" || !info.data.enabled),
+  );
+  const showHistory = !chatViewActive;
+  const generations = useGenerations(showHistory);
 
   if (info.isPending) return <PageLoader />;
 
   return (
     <section className="container-page py-10">
-      <header className="mb-8 max-w-2xl">
-        <h1 className="heading-display text-4xl md:text-5xl">
+      <header className="mb-8 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <h1 className="heading-display min-w-0 flex-1 text-4xl md:text-5xl">
           {t("pages.aiStudio.title")}
           <span className="ml-2 inline-block align-baseline font-sans text-xs font-medium tracking-normal text-muted-foreground normal-case">
             {t("pages.aiStudio.poweredBy")}
           </span>
         </h1>
+        {info.data?.enabled && info.data.chat_enabled && (
+          <div
+            role="group"
+            aria-label={t("aiStudio.modeSwitch")}
+            className="ml-auto inline-flex w-full max-w-full items-center justify-center gap-1 rounded-xl border border-cyan-300/25 bg-slate-950/90 p-1.5 shadow-[0_0_28px_-10px_rgba(34,211,238,0.55)] ring-1 ring-cyan-200/10 backdrop-blur-md sm:w-fit"
+          >
+            <button
+              type="button"
+              aria-pressed={mode === "generate"}
+              onClick={() => setMode("generate")}
+              className={cn(
+                "flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-bold transition-all focus-visible:ring-2 focus-visible:ring-cyan-200 focus-visible:outline-none sm:flex-none sm:px-4",
+                mode === "generate"
+                  ? "bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-500 text-slate-950 shadow-[0_0_18px_rgba(34,211,238,0.4)]"
+                  : "text-slate-300 hover:bg-cyan-300/10 hover:text-cyan-100",
+              )}
+            >
+              <ImagePlus aria-hidden />
+              {t("aiStudio.generate")}
+            </button>
+            <span aria-hidden="true" className="shrink-0 px-0.5 text-lg font-light text-cyan-200/70">
+              /
+            </span>
+            <button
+              type="button"
+              aria-pressed={mode === "ask"}
+              onClick={() => setMode("ask")}
+              className={cn(
+                "flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-bold transition-all focus-visible:ring-2 focus-visible:ring-fuchsia-200 focus-visible:outline-none sm:flex-none sm:px-4",
+                mode === "ask"
+                  ? "bg-gradient-to-r from-violet-400 via-fuchsia-400 to-cyan-300 text-slate-950 shadow-[0_0_18px_rgba(217,70,239,0.4)]"
+                  : "text-slate-300 hover:bg-fuchsia-300/10 hover:text-fuchsia-100",
+              )}
+            >
+              <MessageCircle aria-hidden />
+              {t("aiStudio.askAboutCar")}
+            </button>
+          </div>
+        )}
       </header>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,420px)_1fr]">
+      <div className={cn("grid gap-8", showHistory ? "lg:grid-cols-[minmax(0,420px)_1fr]" : "grid-cols-1")}>
         {info.data?.enabled || info.data?.chat_enabled ? (
-          <StudioPanel info={info.data} />
+          <StudioPanel info={info.data} mode={mode} />
         ) : (
           <div role="status" className="h-fit rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
             <p className="font-semibold text-foreground">{t("aiStudio.unavailableTitle")}</p>
@@ -78,49 +123,26 @@ export function AIStudioPage() {
           </div>
         )}
 
-        <div>
-          <h2 className="mb-4 text-lg font-bold">{t("aiStudio.history")}</h2>
-          {generations.isError && <p className="text-sm text-destructive">{t("aiStudio.loadError")}</p>}
-          {generations.data?.length === 0 && <p className="text-sm text-muted-foreground">{t("aiStudio.empty")}</p>}
-          <ul className="grid gap-4 sm:grid-cols-2">
-            {generations.data?.map((generation) => (
-              <GenerationCard key={generation.id} generation={generation} />
-            ))}
-          </ul>
-        </div>
+        {showHistory && (
+          <div>
+            <h2 className="mb-4 text-lg font-bold">{t("aiStudio.history")}</h2>
+            {generations.isError && <p className="text-sm text-destructive">{t("aiStudio.loadError")}</p>}
+            {generations.data?.length === 0 && <p className="text-sm text-muted-foreground">{t("aiStudio.empty")}</p>}
+            <ul className="grid gap-4 sm:grid-cols-2">
+              {generations.data?.map((generation) => (
+                <GenerationCard key={generation.id} generation={generation} />
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </section>
   );
 }
 
-function StudioPanel({ info }: { info: StudioInfo }) {
-  const { t } = useTranslation();
-  const [mode, setMode] = useState<"generate" | "ask">(info.enabled ? "generate" : "ask");
-
+function StudioPanel({ info, mode }: { info: StudioInfo; mode: "generate" | "ask" }) {
   return (
     <div className="flex h-fit flex-col gap-4">
-      {info.enabled && info.chat_enabled && (
-        <div role="group" aria-label={t("aiStudio.modeSwitch")} className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-card p-1">
-          <Button
-            type="button"
-            variant={mode === "generate" ? "default" : "ghost"}
-            aria-pressed={mode === "generate"}
-            onClick={() => setMode("generate")}
-          >
-            <ImagePlus aria-hidden />
-            {t("aiStudio.generate")}
-          </Button>
-          <Button
-            type="button"
-            variant={mode === "ask" ? "default" : "ghost"}
-            aria-pressed={mode === "ask"}
-            onClick={() => setMode("ask")}
-          >
-            <MessageCircle aria-hidden />
-            {t("aiStudio.askAboutCar")}
-          </Button>
-        </div>
-      )}
       {info.enabled && (
         <div hidden={info.chat_enabled && mode !== "generate"}>
           <GenerationForm info={info} />
@@ -461,29 +483,41 @@ function GenerationForm({ info }: { info: StudioInfo }) {
 
 function CarChat() {
   const { t } = useTranslation();
+  const vehicleSelectId = useId();
   const vehicles = useMyVehicles();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const variant = searchParams.get("variant");
   const wheelName = searchParams.get("wheel");
-  const [vehicleId, setVehicleId] = useState("");
+  const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [wheelPickerOpen, setWheelPickerOpen] = useState(false);
   const send = useSendChatMessage();
   const transcriptEndRef = useRef<HTMLDivElement>(null);
+  const wheelPickerTriggerRef = useRef<HTMLButtonElement>(null);
+  const vehicle =
+    vehicles.data?.find((savedVehicle) => savedVehicle.id === selectedVehicleId) ??
+    vehicles.data?.find((savedVehicle) => savedVehicle.is_default) ??
+    vehicles.data?.[0];
+  const vehicleId = vehicle?.id ?? "";
 
   useEffect(() => {
     const savedVehicles = vehicles.data;
-    if (!savedVehicles?.length) return;
-    setVehicleId((current) =>
-      savedVehicles.some((vehicle) => vehicle.id === current)
+    if (!savedVehicles?.length) {
+      setSelectedVehicleId("");
+      return;
+    }
+    setSelectedVehicleId((current) =>
+      savedVehicles.some((savedVehicle) => savedVehicle.id === current)
         ? current
-        : (savedVehicles.find((vehicle) => vehicle.is_default)?.id ?? savedVehicles[0].id),
+        : (savedVehicles.find((savedVehicle) => savedVehicle.is_default)?.id ?? savedVehicles[0].id),
     );
   }, [vehicles.data]);
 
   useEffect(() => {
     setMessages([]);
+    setInput("");
     setError(null);
   }, [vehicleId, variant]);
 
@@ -491,11 +525,8 @@ function CarChat() {
     transcriptEndRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
   }, [messages, send.isPending]);
 
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    const content = input.trim();
+  const sendMessage = (content: string) => {
     if (!content || !vehicleId || send.isPending) return;
-
     const previousMessages = messages;
     const nextMessages: ChatMessage[] = [...messages, { role: "user", content }];
     setMessages(nextMessages);
@@ -514,11 +545,64 @@ function CarChat() {
     );
   };
 
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    sendMessage(input.trim());
+  };
+
+  const clearChat = () => {
+    if (send.isPending) return;
+    setMessages([]);
+    setInput("");
+    setError(null);
+  };
+
+  const clearWheel = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("variant");
+    next.delete("wheel");
+    setSearchParams(next, { replace: true });
+  };
+
   return (
-    <section className="flex h-fit flex-col gap-4 rounded-2xl border border-border bg-card p-5" aria-labelledby="ai-car-chat-title">
-      <header>
+    <section
+      className="flex min-h-[calc(100dvh-11rem)] flex-col gap-4 rounded-2xl border border-border bg-card p-5"
+      aria-labelledby="ai-car-chat-title"
+    >
+      <header className="flex flex-col gap-1">
         <h2 id="ai-car-chat-title" className="text-lg font-bold">{t("aiStudio.chatTitle")}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{t("aiStudio.chatIntro")}</p>
+        <p className="text-sm text-muted-foreground">{t("aiStudio.chatIntro")}</p>
+        {vehicle && vehicles.data && vehicles.data.length > 1 ? (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-cyan-100/80">
+            <CarFront className="size-4 shrink-0 text-cyan-300" aria-hidden />
+            <span>{t("aiStudio.chatVehicleContext")}</span>
+            <Label htmlFor={vehicleSelectId} className="sr-only">{t("aiStudio.chatChooseVehicle")}</Label>
+            <NativeSelect
+              id={vehicleSelectId}
+              value={vehicleId}
+              disabled={send.isPending}
+              onChange={(event) => setSelectedVehicleId(event.target.value)}
+              className="min-h-8 w-full max-w-[24rem] border-cyan-300/25 bg-cyan-300/[0.06] py-1 text-xs text-cyan-50 sm:w-auto"
+            >
+              {vehicles.data.map((savedVehicle) => (
+                <option key={savedVehicle.id} value={savedVehicle.id}>
+                  {savedVehicle.nickname
+                    ? `${savedVehicle.nickname} · ${vehicleLabel(savedVehicle.generation, t("vehicle.present"))}`
+                    : vehicleLabel(savedVehicle.generation, t("vehicle.present"))}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+        ) : vehicle ? (
+          <p className="mt-2 inline-flex items-center gap-2 text-xs text-cyan-100/80">
+            <CarFront className="size-4 text-cyan-300" aria-hidden />
+            {t("aiStudio.chatUsingVehicle", {
+              vehicle: vehicle.nickname
+                ? `${vehicle.nickname} · ${vehicleLabel(vehicle.generation, t("vehicle.present"))}`
+                : vehicleLabel(vehicle.generation, t("vehicle.present")),
+            })}
+          </p>
+        ) : null}
       </header>
 
       {vehicles.isPending ? (
@@ -528,38 +612,40 @@ function CarChat() {
         </p>
       ) : vehicles.isError ? (
         <p role="alert" className="text-sm text-destructive">{t("aiStudio.garageLoadError")}</p>
-      ) : vehicles.data?.length ? (
+      ) : vehicle ? (
         <>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="ai-chat-vehicle">{t("aiStudio.chooseGarageVehicle")}</Label>
-            <NativeSelect
-              id="ai-chat-vehicle"
-              value={vehicleId}
-              onChange={(event) => setVehicleId(event.target.value)}
-            >
-              {vehicles.data.map((vehicle) => (
-                <option key={vehicle.id} value={vehicle.id}>
-                  {vehicle.nickname
-                    ? `${vehicle.nickname} · ${vehicleLabel(vehicle.generation, t("vehicle.present"))}`
-                    : vehicleLabel(vehicle.generation, t("vehicle.present"))}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-
-          {variant && (
-            <p className="rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">
-              {t("aiStudio.chatSelectedWheel", { wheel: wheelName || t("aiStudio.selectedWheel") })}
-            </p>
-          )}
-
           <div
-            className="flex max-h-80 min-h-32 flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-background p-3"
+            className="flex min-h-64 flex-1 flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-background p-3"
             aria-live="polite"
             aria-label={t("aiStudio.chatTranscript")}
           >
             {messages.length === 0 ? (
-              <p className="m-auto text-center text-sm text-muted-foreground">{t("aiStudio.chatEmpty")}</p>
+              <div className="m-auto flex w-full max-w-lg flex-col items-center gap-3 py-3 text-center">
+                <MessageCircle className="size-7 text-cyan-300" aria-hidden />
+                <p className="text-sm text-muted-foreground">{t("aiStudio.chatEmpty")}</p>
+                <div
+                  role="group"
+                  aria-label={t("aiStudio.chatExamples")}
+                  className="flex flex-wrap justify-center gap-2"
+                >
+                  {[
+                    "chatExampleFitment",
+                    "chatExampleBoltPattern",
+                    "chatExampleSelectedWheel",
+                    "chatExampleTyres",
+                  ].map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={send.isPending}
+                      onClick={() => sendMessage(t(`aiStudio.${key}`))}
+                      className="rounded-full border border-cyan-300/25 bg-cyan-300/[0.06] px-3 py-2 text-left text-xs text-cyan-50 transition-colors hover:border-cyan-200/60 hover:bg-cyan-300/15 focus-visible:ring-2 focus-visible:ring-cyan-200 focus-visible:outline-none disabled:opacity-50"
+                    >
+                      {t(`aiStudio.${key}`)}
+                    </button>
+                  ))}
+                </div>
+              </div>
             ) : (
               messages.map((message, index) => (
                 <div
@@ -588,27 +674,86 @@ function CarChat() {
           </div>
 
           <form onSubmit={onSubmit} className="flex flex-col gap-2">
-            <Label htmlFor="ai-chat-input">{t("aiStudio.chatInputLabel")}</Label>
-            <textarea
-              id="ai-chat-input"
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              maxLength={1000}
-              rows={3}
-              placeholder={t("aiStudio.chatPlaceholder")}
-              className="w-full resize-y rounded-md border border-input bg-[#15171b] px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            />
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" disabled={!input.trim() || send.isPending || !vehicleId}>
-              {send.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
-              {t("aiStudio.chatSend")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                ref={wheelPickerTriggerRef}
+                aria-expanded={wheelPickerOpen}
+                disabled={send.isPending}
+                onClick={() => setWheelPickerOpen((open) => !open)}
+              >
+                <Disc3 aria-hidden />
+                {t(variant ? "aiStudio.chatChangeWheel" : "aiStudio.chatChooseWheel")}
+              </Button>
+              {variant && (
+                <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-300/[0.06] py-1 pl-3 pr-1 text-xs text-cyan-50">
+                  <span className="truncate">{wheelName || t("aiStudio.selectedWheel")}</span>
+                  <button
+                    type="button"
+                    aria-label={t("aiStudio.chatRemoveWheel")}
+                    disabled={send.isPending}
+                    onClick={clearWheel}
+                    className="rounded-full p-1 text-cyan-100/70 hover:bg-cyan-200/10 hover:text-cyan-50 disabled:opacity-50"
+                  >
+                    <X className="size-3.5" aria-hidden />
+                  </button>
+                </span>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="ml-auto"
+                disabled={send.isPending || (!messages.length && !input && !error)}
+                onClick={clearChat}
+              >
+                <RotateCcw aria-hidden />
+                {t("aiStudio.chatClear")}
+              </Button>
+            </div>
+            <div className="flex items-end gap-2">
+              <Label htmlFor="ai-chat-input" className="sr-only">{t("aiStudio.chatInputLabel")}</Label>
+              <textarea
+                id="ai-chat-input"
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+                maxLength={1000}
+                rows={2}
+                placeholder={t("aiStudio.chatPlaceholder")}
+                className="min-h-12 min-w-0 flex-1 resize-y rounded-xl border border-input bg-[#15171b] px-3 py-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-cyan-300/60 focus-visible:outline-none"
+              />
+              <Button
+                type="submit"
+                size="icon"
+                aria-label={t("aiStudio.chatSend")}
+                title={t("aiStudio.chatSend")}
+                disabled={!input.trim() || send.isPending}
+              >
+                {send.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
+              </Button>
+            </div>
           </form>
+          {wheelPickerOpen && (
+            <WheelPicker
+              triggerRef={wheelPickerTriggerRef}
+              onClose={() => setWheelPickerOpen(false)}
+              onSelect={(id, name) => {
+                const next = new URLSearchParams(searchParams);
+                next.set("variant", id);
+                next.set("wheel", name);
+                setSearchParams(next, { replace: true });
+                setWheelPickerOpen(false);
+              }}
+            />
+          )}
           <p className="text-xs text-muted-foreground">{t("aiStudio.chatDisclaimer")}</p>
         </>
       ) : (
         <p className="rounded-lg border border-border p-3 text-sm text-muted-foreground">
-          {t("aiStudio.noGarageVehicles")}{" "}
+          {t("aiStudio.chatNoVehicle")}{" "}
           <Link to="/account/garage" className="font-medium text-primary underline underline-offset-4">
             {t("aiStudio.openGarage")}
           </Link>

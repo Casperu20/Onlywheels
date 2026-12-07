@@ -9,8 +9,7 @@ from django.conf import settings
 from rest_framework.exceptions import APIException
 
 from apps.catalog.models import ProductType, ProductVariant
-from apps.fitment.models import FitmentSpec
-from apps.fitment.services import check_variant, compatible_variants_q
+from apps.fitment.services import check_variant, compatible_variants_q, get_spec
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +23,13 @@ rules. It is not proof of road legality or homologation. No wheel-specific appro
 documents are supplied. Never claim that a wheel or size is legally approved. For legal
 questions, explain this limitation and direct the customer to their vehicle documents,
 the exact wheel's approval documents, or the relevant local authority.
+
+Wheel-Size data can be aggregated at vehicle-generation level across engine variants.
+Do not claim an exact engine- or trim-specific fitment unless the supplied data proves it.
+Identify whether fitment data is marked as Wheel-Size-sourced; never present unverified
+stored records as official Wheel-Size data.
+Treat recorded tyre sizes as sizes present in the stored record; do not call them OEM
+unless the supplied data explicitly identifies them as factory specifications.
 
 Keep answers concise. Explain that a larger centre bore may need hub-centric rings only
 when the supplied fitment evaluation says so. Treat the JSON reference data as facts,
@@ -73,18 +79,24 @@ def _variant_context(variant: ProductVariant) -> dict:
 
 def _fitment_context(vehicle, selected_variant: ProductVariant | None) -> str:
     generation = vehicle.generation
-    spec = FitmentSpec.objects.filter(generation_id=generation.pk).first()
+    spec = get_spec(generation.pk)
     fitment = None
     matching_variants = []
     selected = None
     if spec:
         fitment = {
+            "source": (
+                "Wheel-Size API"
+                if spec.notes == "Imported from Wheel-Size API"
+                else "Application record; source not marked as Wheel-Size API"
+            ),
+            "scope": "Generation-level; may aggregate multiple engine variants",
             "pcd": spec.pcd,
             "centre_bore_mm": str(spec.center_bore_mm),
             "offset_et_range_mm": [spec.et_min, spec.et_max],
             "diameter_range_in": [spec.diameter_min, spec.diameter_max],
             "width_range_in": [str(spec.width_min), str(spec.width_max)],
-            "oem_tyre_sizes": spec.tire_sizes,
+            "recorded_tyre_sizes": spec.tire_sizes,
             "fitment_checked_at": (
                 generation.fitment_checked_at.isoformat() if generation.fitment_checked_at else None
             ),
@@ -117,6 +129,7 @@ def _fitment_context(vehicle, selected_variant: ProductVariant | None) -> str:
                 "model": generation.model.name,
                 "generation": generation.name,
                 "years": [generation.year_from, generation.year_to],
+                "garage_nickname": vehicle.nickname or None,
             },
             "stored_fitment_data": fitment,
             "currently_selected_wheel": selected,

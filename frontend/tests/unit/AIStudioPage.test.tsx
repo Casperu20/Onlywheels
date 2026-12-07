@@ -9,6 +9,7 @@ import { AIStudioPage } from "@/routes/AIStudioPage";
 const state = vi.hoisted(() => ({
   info: null as StudioInfo | null,
   generations: [] as Generation[],
+  generationQueryEnabled: true,
   garageVehicles: [] as Array<{
     id: string;
     generation: {
@@ -30,7 +31,10 @@ const state = vi.hoisted(() => ({
 vi.mock("@/features/ai-studio", () => ({
   isActive: (status: string) => status === "queued" || status === "running",
   useStudioInfo: () => ({ data: state.info, isPending: false }),
-  useGenerations: () => ({ data: state.generations, isError: false }),
+  useGenerations: (enabled = true) => {
+    state.generationQueryEnabled = enabled;
+    return { data: state.generations, isError: false };
+  },
   useCreateGeneration: () => ({ mutate: state.create, isPending: false }),
   useSendChatMessage: () => ({ mutate: state.sendChat, isPending: false }),
   useDeleteGeneration: () => ({ mutate: state.remove, isPending: false }),
@@ -131,6 +135,7 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn();
   state.info = { ...INFO };
   state.generations = [];
+  state.generationQueryEnabled = true;
   state.garageVehicles = [];
   state.create.mockReset();
   state.sendChat.mockReset();
@@ -162,7 +167,70 @@ describe("AIStudioPage", () => {
     );
   });
 
-  it("sends a question with the selected Garage car and catalogue wheel", async () => {
+  it("starts a fitment chat with the default Garage car and an example question", async () => {
+    state.info = { ...INFO, chat_enabled: true };
+    state.garageVehicles = [
+      {
+        id: "garage-car",
+        generation: {
+          name: "G20",
+          year_from: 2019,
+          year_to: null,
+          make: { name: "BMW" },
+          model: { name: "Seria 3" },
+        },
+        nickname: "Daily",
+        is_default: true,
+      },
+      {
+        id: "garage-car-2",
+        generation: {
+          name: "E210",
+          year_from: 2018,
+          year_to: null,
+          make: { name: "Toyota" },
+          model: { name: "Corolla" },
+        },
+        nickname: "Family",
+        is_default: false,
+      },
+    ];
+    renderPage("/ai-studio?variant=wheel-variant&wheel=BBS%20CH-R%2018%22");
+
+    expect(screen.getByRole("group", { name: "Mod AI Studio" })).toHaveTextContent("/");
+    await userEvent.click(screen.getByRole("button", { name: "Întreabă despre mașina și jantele mele" }));
+    expect(screen.queryByRole("heading", { name: "Imaginile tale" })).not.toBeInTheDocument();
+    expect(state.generationQueryEnabled).toBe(false);
+    expect(screen.queryByLabelText("Alege o mașină salvată")).not.toBeInTheDocument();
+    const vehicleSelector = screen.getByLabelText("Alege mașina pentru această conversație");
+    expect(vehicleSelector).toHaveValue("garage-car");
+    await userEvent.selectOptions(vehicleSelector, "garage-car-2");
+    expect(vehicleSelector).toHaveValue("garage-car-2");
+    expect(screen.getByText("Mașina din Garaj folosită în chat:")).toBeInTheDocument();
+    const chat = screen.getByRole("region", { name: "Întreabă despre mașina mea" });
+    expect(within(chat).getByText('BBS CH-R 18"')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Schimbă janta" }));
+    expect(screen.getByRole("dialog", { name: "Alege o jantă" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+
+    const exampleQuestion = "Ce dimensiuni de jante se potrivesc mașinii mele?";
+    await userEvent.click(screen.getByRole("button", { name: exampleQuestion }));
+
+    expect(state.sendChat).toHaveBeenCalledWith(
+      {
+        vehicle: "garage-car-2",
+        variant: "wheel-variant",
+        messages: [{ role: "user", content: exampleQuestion }],
+      },
+      expect.objectContaining({ onSuccess: expect.any(Function), onError: expect.any(Function) }),
+    );
+    expect(screen.getByText(exampleQuestion)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Șterge conversația" }));
+    expect(within(chat).getAllByText(exampleQuestion)).toHaveLength(1);
+    expect(within(chat).getByRole("group", { name: "Întrebări exemplu" })).toBeInTheDocument();
+  });
+
+  it("shows a simple Garage car label when there is only one saved car", async () => {
     state.info = { ...INFO, chat_enabled: true };
     state.garageVehicles = [
       {
@@ -178,22 +246,12 @@ describe("AIStudioPage", () => {
         is_default: true,
       },
     ];
-    renderPage("/ai-studio?variant=wheel-variant&wheel=BBS%20CH-R%2018%22");
+    renderPage();
 
-    await userEvent.click(screen.getByRole("button", { name: "Întreabă despre mașina mea" }));
-    await userEvent.type(screen.getByLabelText("Întrebarea ta"), "Ce jante se potrivesc?");
-    await userEvent.click(screen.getByRole("button", { name: "Trimite" }));
+    await userEvent.click(screen.getByRole("button", { name: "Întreabă despre mașina și jantele mele" }));
 
-    expect(state.sendChat).toHaveBeenCalledWith(
-      {
-        vehicle: "garage-car",
-        variant: "wheel-variant",
-        messages: [{ role: "user", content: "Ce jante se potrivesc?" }],
-      },
-      expect.objectContaining({ onSuccess: expect.any(Function), onError: expect.any(Function) }),
-    );
-    expect(screen.getByText("Ce jante se potrivesc?")).toBeInTheDocument();
-    expect(screen.getByText("Janta selectată: BBS CH-R 18\"")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Alege mașina pentru această conversație")).not.toBeInTheDocument();
+    expect(screen.getByText("Folosim mașina ta din Garaj: Daily · BMW Seria 3 G20 (2019–present)")).toBeInTheDocument();
   });
 
   it("generates from a saved Garage car and optional description without a photo", async () => {
