@@ -24,6 +24,13 @@ class AIConfigurationError(AIProviderError):
         super().__init__(message, charged=False)
 
 
+class AIReferenceImageError(AIProviderError):
+    """A selected catalogue wheel cannot be provided as a visual reference."""
+
+    def __init__(self, message: str):
+        super().__init__(message, charged=False)
+
+
 class AIModerationError(AIProviderError):
     """The provider refused the input or output (safety filter)."""
 
@@ -36,6 +43,7 @@ class GenerationRequest:
     style: str
     image_bytes: bytes | None = None  # customer photo or 3D render (JPEG)
     image_content_type: str = "image/jpeg"
+    reference_image_bytes: bytes | None = None
 
 
 @dataclass(frozen=True)
@@ -50,6 +58,7 @@ class ImageProvider(ABC):
     """One adapter per AI vendor; chosen by settings.AI_STUDIO_PROVIDER."""
 
     name: str
+    supports_text_to_image = False
 
     @abstractmethod
     def check_configuration(self) -> None:
@@ -68,7 +77,17 @@ class ImageProvider(ABC):
 MAX_RESULT_BYTES = 30 * 1024 * 1024
 POLL_INTERVAL_SECONDS = 2
 _FORMAT_TYPES = {"PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp"}
-_MODERATION_WORDS = ("nsfw", "sensitive", "safety", "content policy", "content_policy", "moderation", "flagged")
+_MODERATION_WORDS = (
+    "nsfw",
+    "sensitive",
+    "safety",
+    "content policy",
+    "content_policy",
+    "content_filter",
+    "responsibleaipolicyviolation",
+    "moderation",
+    "flagged",
+)
 
 
 def looks_like_moderation(text: str) -> bool:

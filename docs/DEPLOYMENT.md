@@ -206,7 +206,7 @@ CSRF_COOKIE_DOMAIN=.onlywheels.ro          # the SPA must read the csrftoken coo
 | Car database | Wheel-Size API key (Sandbox is for testing only; a public shop needs a paid plan) | `WHEEL_SIZE_API_KEY` |
 | Resend (email) | Verify the domain (SPF/DKIM DNS records), create an API key | `EMAIL_BACKEND=anymail.backends.resend.EmailBackend`, `RESEND_API_KEY`, `DEFAULT_FROM_EMAIL` |
 | Cloudflare R2 | Create a bucket + API token; optional public custom domain `media.onlywheels.ro` | `AWS_STORAGE_BUCKET_NAME`, `AWS_S3_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_CUSTOM_DOMAIN` |
-| AI photo studio | Replicate or fal API key with a spend limit; on hosted platforms without a persistent disk, a **separate private** R2/S3 bucket (no public domain) | `AI_STUDIO_PROVIDER`, `REPLICATE_API_TOKEN` / `FAL_KEY`, `AI_STUDIO_DAILY_BUDGET_USD`, `AI_STUDIO_PRIVATE_BUCKET` (reuses the `AWS_*` credentials) |
+| AI photo studio | Replicate, fal, or Microsoft Foundry/Azure OpenAI key with a spend limit; on hosted platforms without a persistent disk, a **separate private** R2/S3 bucket (no public domain) | `AI_STUDIO_PROVIDER`, provider key (`REPLICATE_API_TOKEN`, `FAL_KEY`, or `AZURE_OPENAI_API_KEY`), Azure endpoints/deployment names (`AZURE_OPENAI_ENDPOINT` / `AZURE_OPENAI_IMAGE_MODEL` or `AZURE_FLUX_ENDPOINT` / `AZURE_FLUX_DEPLOYMENT`), `AI_STUDIO_DAILY_BUDGET_USD`, `AI_STUDIO_PRIVATE_BUCKET` (reuses the `AWS_*` credentials) |
 | Sentry | Two projects: Django and React | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `VITE_SENTRY_DSN` (build-time) |
 | Uptime | Any monitor on `/api/v1/health/` | — |
 

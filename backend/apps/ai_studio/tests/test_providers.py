@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 from decimal import Decimal
@@ -14,6 +15,8 @@ from apps.ai_studio.providers import (
     GenerationRequest,
     get_image_provider,
 )
+from apps.ai_studio.providers.azure_flux import AzureFluxProvider
+from apps.ai_studio.providers.azure_openai import AzureOpenAIProvider
 from apps.ai_studio.providers.fal import FalProvider
 from apps.ai_studio.providers.replicate import ReplicateProvider
 
@@ -65,6 +68,29 @@ def fal(settings):
     return FalProvider()
 
 
+@pytest.fixture
+def azure_openai(settings):
+    settings.AZURE_OPENAI_ENDPOINT = "https://resource.openai.azure.com/openai/v1"
+    settings.AZURE_OPENAI_API_KEY = "azure-test-key"
+    settings.AZURE_OPENAI_IMAGE_MODEL = "gpt-image-1-mini"
+    settings.AZURE_OPENAI_IMAGE_QUALITY = "low"
+    settings.AZURE_OPENAI_COST_PER_IMAGE_USD = Decimal("0.05")
+    settings.AI_STUDIO_PROVIDER_TIMEOUT_SECONDS = 180
+    return AzureOpenAIProvider()
+
+
+@pytest.fixture
+def azure_flux(settings):
+    settings.AZURE_OPENAI_API_KEY = "azure-test-key"
+    settings.AZURE_FLUX_ENDPOINT = (
+        "https://resource.services.ai.azure.com/providers/blackforestlabs/v1/flux-2-pro"
+    )
+    settings.AZURE_FLUX_DEPLOYMENT = "flux-2-pro"
+    settings.AZURE_FLUX_COST_PER_IMAGE_USD = Decimal("0.10")
+    settings.AI_STUDIO_PROVIDER_TIMEOUT_SECONDS = 180
+    return AzureFluxProvider()
+
+
 # --- Registry ------------------------------------------------------------------------------
 
 
@@ -73,6 +99,8 @@ def test_registry(settings):
     assert get_image_provider() is None
     assert isinstance(get_image_provider("replicate"), ReplicateProvider)
     assert isinstance(get_image_provider("FAL"), FalProvider)
+    assert isinstance(get_image_provider("azure_openai"), AzureOpenAIProvider)
+    assert isinstance(get_image_provider("azure_flux"), AzureFluxProvider)
     with pytest.raises(AIConfigurationError):
         get_image_provider("midjourney")
 
@@ -80,7 +108,10 @@ def test_registry(settings):
 def test_missing_credentials_are_configuration_errors(settings):
     settings.REPLICATE_API_TOKEN = ""
     settings.FAL_KEY = ""
-    for provider in (ReplicateProvider(), FalProvider()):
+    settings.AZURE_OPENAI_ENDPOINT = ""
+    settings.AZURE_OPENAI_API_KEY = ""
+    settings.AZURE_FLUX_ENDPOINT = ""
+    for provider in (ReplicateProvider(), FalProvider(), AzureOpenAIProvider(), AzureFluxProvider()):
         with pytest.raises(AIConfigurationError):
             provider.check_configuration()
 
@@ -89,6 +120,11 @@ def test_cost_estimates_come_from_settings(replicate, fal, settings):
     settings.FAL_COST_PER_IMAGE_USD = Decimal("0.039")
     assert replicate.estimate_cost() == Decimal("0.04")
     assert fal.estimate_cost() == Decimal("0.039")
+
+
+def test_azure_openai_cost_estimate_comes_from_settings(azure_openai, settings):
+    settings.AZURE_OPENAI_COST_PER_IMAGE_USD = Decimal("0.031")
+    assert azure_openai.estimate_cost() == Decimal("0.031")
 
 
 # --- Replicate -----------------------------------------------------------------------------
@@ -310,3 +346,164 @@ def test_fal_deadline_cancels_the_request(fal, settings):
         fal.generate(REQUEST)
     assert raised.value.charged is None
     assert put.call_args.args[0] == SUBMITTED["cancel_url"]
+
+
+# --- Microsoft Foundry / Azure OpenAI ------------------------------------------------------
+
+
+def test_azure_openai_edits_image_with_configured_low_cost_deployment(azure_openai):
+    encoded = base64.b64encode(png_bytes()).decode()
+    with patch("requests.post", return_value=response(200, {"data": [{"b64_json": encoded}]})) as post:
+        result = azure_openai.generate(REQUEST)
+
+    assert result.image_bytes == png_bytes()
+    assert result.content_type == "image/png"
+    assert result.cost is None
+    assert post.call_args.args[0] == "https://resource.openai.azure.com/openai/v1/images/edits"
+    assert post.call_args.kwargs["headers"]["api-key"] == "azure-test-key"
+    assert post.call_args.kwargs["data"] == {
+        "model": "gpt-image-1-mini",
+        "prompt": "Replace the wheels",
+        "size": "1024x1024",
+        "quality": "low",
+        "output_format": "png",
+    }
+    assert post.call_args.kwargs["files"]["image[]"][1] == REQUEST.image_bytes
+
+
+def test_azure_openai_bad_key_is_a_configuration_error(azure_openai):
+    with (
+        patch("requests.post", return_value=response(401, {"error": {"message": "Unauthorized"}})),
+        pytest.raises(AIConfigurationError),
+    ):
+        azure_openai.generate(REQUEST)
+
+
+def test_azure_openai_content_filter_is_moderation(azure_openai):
+    with (
+        patch(
+            "requests.post",
+            return_value=response(
+                400,
+                {"error": {"code": "ResponsibleAIPolicyViolation", "message": "The prompt was filtered."}},
+            ),
+        ),
+        pytest.raises(AIModerationError),
+    ):
+        azure_openai.generate(REQUEST)
+
+
+def test_azure_openai_rejects_non_image_response(azure_openai):
+    with (
+        patch("requests.post", return_value=response(200, {"data": [{"b64_json": "bm90IGFuIGltYWdl"}]})),
+        pytest.raises(AIProviderError) as raised,
+    ):
+        azure_openai.generate(REQUEST)
+    assert raised.value.charged is True
+
+
+# --- Microsoft Foundry FLUX.2-pro ----------------------------------------------------------
+
+
+def test_azure_flux_edits_image_with_foundry_endpoint(azure_flux):
+    encoded = base64.b64encode(png_bytes()).decode()
+    with patch("requests.post", return_value=response(200, {"data": [{"b64_json": encoded}]})) as post:
+        result = azure_flux.generate(REQUEST)
+
+    assert result.image_bytes == png_bytes()
+    assert result.content_type == "image/png"
+    assert result.cost is None
+    assert post.call_args.args[0] == (
+        "https://resource.services.ai.azure.com/providers/blackforestlabs/v1/flux-2-pro"
+    )
+    assert post.call_args.kwargs["params"] == {"api-version": "preview"}
+    assert post.call_args.kwargs["headers"]["Authorization"] == "Bearer azure-test-key"
+    body = post.call_args.kwargs["json"]
+    assert body["model"] == "flux-2-pro"
+    assert body["prompt"] == "Replace the wheels"
+    assert body["input_image"] == base64.b64encode(REQUEST.image_bytes).decode("ascii")
+    assert "input_image_2" not in body
+    assert body["width"] == body["height"] == 1024
+    assert body["n"] == 1
+
+
+def test_azure_flux_generates_without_a_car_photo(azure_flux):
+    request = GenerationRequest(
+        prompt="Create an automotive illustration",
+        scene="studio",
+        angle="",
+        style="photo",
+    )
+    encoded = base64.b64encode(png_bytes()).decode()
+    with patch("requests.post", return_value=response(200, {"data": [{"b64_json": encoded}]})) as post:
+        azure_flux.generate(request)
+
+    body = post.call_args.kwargs["json"]
+    assert body["prompt"] == "Create an automotive illustration"
+    assert "input_image" not in body
+    assert "input_image_2" not in body
+
+
+def test_azure_flux_uses_wheel_reference_without_car_photo(azure_flux):
+    reference = png_bytes()
+    request = GenerationRequest(
+        prompt="Use image 1 as the wheel reference",
+        scene="studio",
+        angle="",
+        style="photo",
+        reference_image_bytes=reference,
+    )
+    encoded = base64.b64encode(png_bytes()).decode()
+    with patch("requests.post", return_value=response(200, {"data": [{"b64_json": encoded}]})) as post:
+        azure_flux.generate(request)
+
+    body = post.call_args.kwargs["json"]
+    assert body["input_image"] == base64.b64encode(reference).decode("ascii")
+    assert "input_image_2" not in body
+
+
+def test_azure_flux_sends_catalogue_photo_as_second_reference_image(azure_flux):
+    reference = png_bytes()
+    request = GenerationRequest(
+        prompt="Use image 2 as the wheel reference",
+        scene="city_night",
+        angle="",
+        style="photo",
+        image_bytes=REQUEST.image_bytes,
+        reference_image_bytes=reference,
+    )
+    encoded = base64.b64encode(png_bytes()).decode()
+    with patch("requests.post", return_value=response(200, {"data": [{"b64_json": encoded}]})) as post:
+        azure_flux.generate(request)
+
+    body = post.call_args.kwargs["json"]
+    assert body["input_image"] == base64.b64encode(REQUEST.image_bytes).decode("ascii")
+    assert body["input_image_2"] == base64.b64encode(reference).decode("ascii")
+
+
+def test_azure_flux_bad_key_is_a_configuration_error(azure_flux):
+    with (
+        patch("requests.post", return_value=response(401, {"error": {"message": "Unauthorized"}})),
+        pytest.raises(AIConfigurationError),
+    ):
+        azure_flux.generate(REQUEST)
+
+
+def test_azure_flux_content_filter_is_moderation(azure_flux):
+    with (
+        patch(
+            "requests.post",
+            return_value=response(400, {"error": {"code": "content_policy_violation", "message": "Filtered"}}),
+        ),
+        pytest.raises(AIModerationError),
+    ):
+        azure_flux.generate(REQUEST)
+
+
+def test_azure_flux_rejects_non_image_response(azure_flux):
+    with (
+        patch("requests.post", return_value=response(200, {"data": [{"b64_json": "bm90IGFuIGltYWdl"}]})),
+        pytest.raises(AIProviderError) as raised,
+    ):
+        azure_flux.generate(REQUEST)
+    assert raised.value.charged is True

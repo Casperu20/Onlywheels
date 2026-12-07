@@ -177,6 +177,7 @@ REST_FRAMEWORK = {
         "user": "300/min",
         "auth": "10/min",
         "checkout": "30/hour",
+        "ai_studio_chat": "20/hour",
     },
 }
 
@@ -387,7 +388,7 @@ FAN_COURIER_TRACKING_URL = env(
 # --- AI photo studio --------------------------------------------------------
 # Empty provider = studio disabled (the page explains it; no job is accepted).
 AI_STUDIO_PROVIDER = env("AI_STUDIO_PROVIDER", default="")
-AI_STUDIO_DAILY_QUOTA = env.int("AI_STUDIO_DAILY_QUOTA", default=5)
+AI_STUDIO_DAILY_QUOTA = env.int("AI_STUDIO_DAILY_QUOTA", default=10)
 AI_STUDIO_DAILY_BUDGET_USD = Decimal(env("AI_STUDIO_DAILY_BUDGET_USD", default="5.00"))
 AI_STUDIO_RETENTION_DAYS = env.int("AI_STUDIO_RETENTION_DAYS", default=30)
 AI_STUDIO_MAX_UPLOAD_BYTES = env.int("AI_STUDIO_MAX_UPLOAD_BYTES", default=10 * 1024 * 1024)
@@ -398,7 +399,7 @@ AI_STUDIO_PRIVATE_ROOT = env("AI_STUDIO_PRIVATE_ROOT", default=str(BASE_DIR / "p
 # Set in deployment so AI images live in a private bucket instead of the local disk.
 AI_STUDIO_PRIVATE_BUCKET = env("AI_STUDIO_PRIVATE_BUCKET", default="")
 AI_STUDIO_PROVIDER_TIMEOUT_SECONDS = env.int("AI_STUDIO_PROVIDER_TIMEOUT_SECONDS", default=180)
-# Neither provider reports a per-request cost; these per-image estimates feed the daily budget.
+# These providers do not report a per-request cost; estimates feed the daily budget.
 REPLICATE_API_TOKEN = env("REPLICATE_API_TOKEN", default="")
 REPLICATE_API_BASE_URL = env("REPLICATE_API_BASE_URL", default="https://api.replicate.com/v1")
 REPLICATE_MODEL = env("REPLICATE_MODEL", default="black-forest-labs/flux-kontext-pro")
@@ -407,3 +408,14 @@ FAL_KEY = env("FAL_KEY", default="")
 FAL_QUEUE_BASE_URL = env("FAL_QUEUE_BASE_URL", default="https://queue.fal.run")
 FAL_MODEL = env("FAL_MODEL", default="fal-ai/flux-pro/kontext")
 FAL_COST_PER_IMAGE_USD = Decimal(env("FAL_COST_PER_IMAGE_USD", default="0.04"))
+AZURE_OPENAI_ENDPOINT = env("AZURE_OPENAI_ENDPOINT", default="")
+AZURE_OPENAI_API_KEY = env("AZURE_OPENAI_API_KEY", default="")
+AZURE_OPENAI_IMAGE_MODEL = env("AZURE_OPENAI_IMAGE_MODEL", default="gpt-image-1-mini")
+AZURE_OPENAI_IMAGE_QUALITY = env("AZURE_OPENAI_IMAGE_QUALITY", default="low")
+AZURE_OPENAI_COST_PER_IMAGE_USD = Decimal(env("AZURE_OPENAI_COST_PER_IMAGE_USD", default="0.05"))
+AZURE_CHAT_ENDPOINT = env("AZURE_CHAT_ENDPOINT", default="")
+AZURE_CHAT_DEPLOYMENT = env("AZURE_CHAT_DEPLOYMENT", default="")
+AI_STUDIO_CHAT_MAX_OUTPUT_TOKENS = env.int("AI_STUDIO_CHAT_MAX_OUTPUT_TOKENS", default=500)
+AZURE_FLUX_ENDPOINT = env("AZURE_FLUX_ENDPOINT", default="")
+AZURE_FLUX_DEPLOYMENT = env("AZURE_FLUX_DEPLOYMENT", default="flux-2-pro")
+AZURE_FLUX_COST_PER_IMAGE_USD = Decimal(env("AZURE_FLUX_COST_PER_IMAGE_USD", default="0.10"))

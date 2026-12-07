@@ -482,11 +482,11 @@ FAN_COURIER_PASSWORD=<password>
 
 Carrier status names are not published by either carrier, so they are classified by keyword (RO/EN). Check the tracking in the sandbox and adjust `apps/shipping/providers/base.py` if needed. Live mode (`SHIPPING_MODE=live`) creates billable AWBs: use it only with a signed carrier contract.
 
-### AI photo studio (Replicate / fal)
+### AI photo studio (Replicate / fal / Microsoft Foundry)
 
-Disabled by default (`AI_STUDIO_PROVIDER` empty): `/ai-studio` tells signed-in users the studio is unavailable and creating a job returns 503. There is no fake provider, and **every generation is billed by the provider** (about $0.04 per image).
+Disabled by default (`AI_STUDIO_PROVIDER` empty): `/ai-studio` tells signed-in users the studio is unavailable and creating a job returns 503. There is no fake provider, and **every generation may incur provider charges**; costs depend on the selected model and quality.
 
-1. Create an API key: Replicate (*Account › API tokens*) or fal (*Dashboard › Keys*). Add a small prepaid balance and, if the provider offers it, a spend limit.
+1. Create an API key: Replicate (*Account › API tokens*), fal (*Dashboard › Keys*), or Microsoft Foundry/Azure OpenAI. Add a small prepaid balance and, if the provider offers it, a spend limit. Never put provider keys in frontend configuration or share them in chat.
 2. In `backend/.env`, set one of:
 
    ```env
@@ -503,10 +503,46 @@ Disabled by default (`AI_STUDIO_PROVIDER` empty): `/ai-studio` tells signed-in u
    FAL_COST_PER_IMAGE_USD=0.04
    ```
 
-3. Keep `AI_STUDIO_DAILY_QUOTA` (per user, per Bucharest day; failed jobs do not count) and `AI_STUDIO_DAILY_BUDGET_USD` (global ceiling) low while testing. Neither provider reports the price per request, so the budget uses the `*_COST_PER_IMAGE_USD` estimate: keep it equal to or above the real model price.
-4. Restart the backend, sign in, open a wheel product and click *Try them on your car with AI* (or open `/ai-studio`). Upload a JPEG/PNG/WebP car photo, pick a scene and style and generate. With `CELERY_TASK_ALWAYS_EAGER=True` the request waits for the provider; with a worker it runs in the background and the page polls.
+   For Microsoft Foundry, deploy an image-edit-capable model such as `gpt-image-1-mini` in your region first. Availability and access vary by region/account; confirm it in your Foundry model catalog. The deployment name may differ from the model name; set `AZURE_OPENAI_IMAGE_MODEL` to the exact deployment name. Use the Azure OpenAI endpoint ending in `/openai/v1`, not the Foundry project endpoint:
 
-**Privacy.** Photos are re-encoded (EXIF/GPS removed, max 2048 px) and stored under `AI_STUDIO_PRIVATE_ROOT` (default `backend/private-media/ai/`) or the private bucket `AI_STUDIO_PRIVATE_BUCKET`. They are only streamed to their owner (and staff in Django Admin) with `no-store`; they are never public media. Celery Beat (`ai-studio-cleanup`, hourly) deletes jobs older than `AI_STUDIO_RETENTION_DAYS` and recovers jobs stuck for 30 minutes. Users can delete images at any time, and account export/deletion includes them. fal requests are sent with request storage disabled; Replicate deletes inputs and outputs after about an hour.
+   ```env
+   AI_STUDIO_PROVIDER=azure_openai
+   AZURE_OPENAI_ENDPOINT=https://<resource>.openai.azure.com/openai/v1
+   AZURE_OPENAI_API_KEY=<key>
+   AZURE_OPENAI_IMAGE_MODEL=gpt-image-1-mini
+   AZURE_OPENAI_IMAGE_QUALITY=low
+   AZURE_OPENAI_COST_PER_IMAGE_USD=0.05
+   ```
+
+   For FLUX.2-pro, select `azure_flux`. It uses your Foundry resource key from `AZURE_OPENAI_API_KEY` and the provider endpoint (not the project endpoint). The uploaded photo is sent as base64 for image editing; output is limited to 1024 × 1024.
+
+   ```env
+   AI_STUDIO_PROVIDER=azure_flux
+   AZURE_FLUX_ENDPOINT=https://<resource>.services.ai.azure.com/providers/blackforestlabs/v1/flux-2-pro
+   AZURE_FLUX_DEPLOYMENT=flux-2-pro
+   AZURE_FLUX_COST_PER_IMAGE_USD=0.10
+   ```
+
+   Set `AZURE_FLUX_DEPLOYMENT` to the exact deployment name shown in Foundry, including its capitalization, if it differs from `flux-2-pro`.
+
+3. `AI_STUDIO_DAILY_QUOTA` defaults to 10 generations per user per Bucharest day; failed jobs do not count. Keep it and `AI_STUDIO_DAILY_BUDGET_USD` (the global ceiling) low while testing. Providers do not report an exact price per request, so the budget uses the configured `*_COST_PER_IMAGE_USD` estimate. Check current model pricing, including input and output images, and set this estimate at or above the expected cost for your selected quality.
+4. Restart the backend, sign in, open a wheel product and click *Try them on your car with AI* (or open `/ai-studio`). Upload a JPEG/PNG/WebP car photo, or, with `azure_flux`, choose a saved car from My Garage and optionally describe its appearance. Pick a scene and style and generate. The saved-car option creates a new illustrative scene from the car's make, model and generation; it does not reproduce the user's exact car. Click a completed image to open its full-size preview and download it. With `CELERY_TASK_ALWAYS_EAGER=True` the request waits for the provider; with a worker it runs in the background and the page polls.
+
+**Privacy.** Photos are re-encoded (EXIF/GPS removed, max 2048 px) and stored under `AI_STUDIO_PRIVATE_ROOT` (default `backend/private-media/ai/`) or the private bucket `AI_STUDIO_PRIVATE_BUCKET`. They are only streamed to their owner (and staff in Django Admin) with `no-store`; they are never public media. Saved-car generations send the selected car's make, model, generation and optional description to the configured AI provider; those details are retained with the generation until its retention cleanup. Celery Beat (`ai-studio-cleanup`, hourly) deletes jobs older than `AI_STUDIO_RETENTION_DAYS` and recovers jobs stuck for 30 minutes. Users can delete images at any time, and account export/deletion includes them. fal requests are sent with request storage disabled; Replicate deletes inputs and outputs after about an hour. Microsoft Foundry/Azure OpenAI receives the input photo for image editing; FLUX also receives the selected wheel's first catalogue image as a visual reference when one is available. In saved-car mode, FLUX receives no car photo; the catalogue wheel image is its only input image when a wheel variant is selected. Review the provider's data-retention terms for your resource.
+
+For FLUX photo editing, the model receives the car photo as `input_image` and the selected product's first catalogue photo as `input_image_2`. In saved-car mode, the wheel reference (if available) is sent as `input_image` alongside the text-only description of the car. Catalogue photos are product-level, not necessarily specific to the selected finish; the prompt applies the chosen finish, but generated wheel details remain illustrative and may not exactly match the product.
+
+**AI car chat.** The *Ask about my car* mode uses a Microsoft Foundry Responses API deployment. It reuses `AZURE_OPENAI_API_KEY`; configure the exact endpoint and deployment name in `backend/.env`:
+
+```env
+AZURE_CHAT_ENDPOINT=https://<resource>.services.ai.azure.com/openai/v1/responses
+AZURE_CHAT_DEPLOYMENT=gpt-4.1-mini
+AI_STUDIO_CHAT_MAX_OUTPUT_TOKENS=500
+```
+
+The Studio reports chat as available only when the endpoint, deployment and shared key are configured. The backend verifies that the selected Garage vehicle belongs to the signed-in user and sends the car generation, its stored fitment data, the optional selected wheel, and up to six active matching catalogue variants with the recent conversation. Requests use `store: false`; messages are not saved by this app. The API accepts at most 12 messages / 6,000 characters and is limited to 20 requests per signed-in user per hour. Microsoft Foundry still receives the request, so review the provider's data-handling and retention terms.
+
+Fitment answers are based on the app's stored measurements and matching rules; some records may be demo data or unverified. The app does not store wheel-specific homologation records. The assistant must not claim that a wheel is legally approved; customers should verify exact fitment and approval against their vehicle documents and the wheel's certification.
 
 **Failures.**
 

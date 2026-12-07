@@ -8,12 +8,19 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from . import services
+from . import chat, services
 from .models import AIGeneration
 from .options import SCENES, STYLES, options
-from .serializers import AIGenerationCreateSerializer, AIGenerationSerializer, AIStudioInfoSerializer
+from .serializers import (
+    AIGenerationCreateSerializer,
+    AIGenerationSerializer,
+    AIStudioChatRequestSerializer,
+    AIStudioChatResponseSerializer,
+    AIStudioInfoSerializer,
+)
 
 IMAGE_RESPONSE = {(200, "image/*"): OpenApiResponse(OpenApiTypes.BINARY, description="Private image")}
 
@@ -21,8 +28,11 @@ IMAGE_RESPONSE = {(200, "image/*"): OpenApiResponse(OpenApiTypes.BINARY, descrip
 class StudioInfoView(APIView):
     @extend_schema(responses=AIStudioInfoSerializer)
     def get(self, request):
+        provider = services.configured_provider()
         data = {
-            "enabled": services.configured_provider() is not None,
+            "enabled": provider is not None,
+            "supports_text_to_image": bool(provider and provider.supports_text_to_image),
+            "chat_enabled": chat.is_configured(),
             "daily_limit": settings.AI_STUDIO_DAILY_QUOTA,
             "remaining_today": services.remaining_quota(request.user),
             "max_upload_bytes": settings.AI_STUDIO_MAX_UPLOAD_BYTES,
@@ -31,6 +41,22 @@ class StudioInfoView(APIView):
             "styles": options(STYLES),
         }
         return Response(AIStudioInfoSerializer(data).data)
+
+
+class AIStudioChatView(APIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "ai_studio_chat"
+
+    @extend_schema(
+        request=AIStudioChatRequestSerializer,
+        responses={200: AIStudioChatResponseSerializer},
+    )
+    def post(self, request):
+        serializer = AIStudioChatRequestSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        reply = chat.answer(data["messages"], data["vehicle"], data.get("variant"))
+        return Response({"reply": reply})
 
 
 class GenerationViewSet(
@@ -53,15 +79,17 @@ class GenerationViewSet(
 
     @extend_schema(request=AIGenerationCreateSerializer, responses={202: AIGenerationSerializer})
     def create(self, request):
-        serializer = AIGenerationCreateSerializer(data=request.data)
+        serializer = AIGenerationCreateSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         generation = services.reserve_generation(
             request.user,
-            image=data["image"],
+            image=data.get("image"),
             scene=data["scene"],
             style=data["style"],
             variant=data.get("variant"),
+            vehicle=data.get("vehicle"),
+            car_description=data.get("car_description", ""),
         )
         return Response(AIGenerationSerializer(generation).data, status=status.HTTP_202_ACCEPTED)
 

@@ -4,6 +4,7 @@ from decimal import Decimal
 from unittest.mock import Mock, patch
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.utils import timezone
 from PIL import Image
@@ -13,7 +14,7 @@ from apps.ai_studio.models import AIGeneration
 from apps.ai_studio.providers import AIModerationError, AIProviderError, GenerationResult
 from apps.ai_studio.services import delete_generation, remaining_quota, reserve_generation, today_budget
 from apps.ai_studio.tasks import cleanup_expired_generations, generate_image_task
-from apps.catalog.models import ProductType
+from apps.catalog.models import ProductMedia, ProductType
 from tests.factories import make_product, make_variant
 
 pytestmark = pytest.mark.django_db
@@ -39,6 +40,7 @@ def provider(settings, tmp_path):
     settings.AI_STUDIO_PRIVATE_ROOT = str(tmp_path)
     fake = Mock()
     fake.name = "replicate"
+    fake.supports_text_to_image = False
     fake.estimate_cost.return_value = ESTIMATE
     fake.generate.return_value = GenerationResult(png(), "image/png", None, "pred-1")
     with (
@@ -70,6 +72,94 @@ def test_successful_generation_stores_private_result_and_settles_budget(provider
     assert request.image_bytes.startswith(b"\xff\xd8")
     budget = today_budget()
     assert (budget.reserved_usd, budget.spent_usd) == (Decimal("0"), ESTIMATE)
+
+
+def test_flux_generation_receives_the_selected_wheel_photo(provider, user):
+    provider.name = "azure_flux"
+    product = make_product(type=ProductType.WHEEL, name="CH-R", style="mesh")
+    variant = make_variant(product)
+    ProductMedia.objects.create(
+        product=product,
+        image=SimpleUploadedFile("wheel.jpg", jpeg(), content_type="image/jpeg"),
+        alt="BBS CH-R wheel",
+    )
+    generation = queued(user, variant=variant)
+    AIGeneration.objects.filter(pk=generation.pk).update(provider="azure_flux")
+
+    generate_image_task(str(generation.pk))
+
+    request = provider.generate.call_args.args[0]
+    assert request.reference_image_bytes.startswith(b"\xff\xd8")
+    assert "Image 2 is a catalogue reference" in request.prompt
+    assert "apply the selected finish from the text description" in request.prompt
+
+
+def test_flux_generates_from_saved_car_details_without_a_photo(provider, user):
+    provider.name = "azure_flux"
+    provider.supports_text_to_image = True
+    generation = reserve_generation(
+        user,
+        image=None,
+        scene="studio",
+        style="photo",
+        source=AIGeneration.Source.GARAGE_VEHICLE,
+        vehicle_description="BMW Seria 3 G20 (2019–)",
+        car_description="black paint",
+    )
+
+    generate_image_task(str(generation.pk))
+
+    generation.refresh_from_db()
+    request = provider.generate.call_args.args[0]
+    assert generation.status == "done"
+    assert not generation.input_image
+    assert request.image_bytes is None
+    assert "BMW Seria 3 G20" in request.prompt
+    assert "black paint" in request.prompt
+
+
+def test_flux_uses_the_wheel_photo_as_reference_for_garage_generation(provider, user):
+    provider.name = "azure_flux"
+    provider.supports_text_to_image = True
+    product = make_product(type=ProductType.WHEEL, name="CH-R", style="mesh")
+    variant = make_variant(product)
+    ProductMedia.objects.create(
+        product=product,
+        image=SimpleUploadedFile("wheel.jpg", jpeg(), content_type="image/jpeg"),
+        alt="BBS CH-R wheel",
+    )
+    generation = reserve_generation(
+        user,
+        image=None,
+        scene="studio",
+        style="photo",
+        variant=variant,
+        source=AIGeneration.Source.GARAGE_VEHICLE,
+        vehicle_description="BMW Seria 3 G20 (2019–)",
+    )
+
+    generate_image_task(str(generation.pk))
+
+    request = provider.generate.call_args.args[0]
+    assert request.image_bytes is None
+    assert request.reference_image_bytes.startswith(b"\xff\xd8")
+    assert "Image 1 is a catalogue wheel reference" in request.prompt
+
+
+def test_flux_generation_fails_without_a_selected_wheel_photo(provider, user):
+    provider.name = "azure_flux"
+    variant = make_variant(make_product(type=ProductType.WHEEL, name="CH-R"))
+    generation = queued(user, variant=variant)
+    AIGeneration.objects.filter(pk=generation.pk).update(provider="azure_flux")
+
+    generate_image_task(str(generation.pk))
+
+    generation.refresh_from_db()
+    assert generation.status == "failed"
+    assert "no usable catalogue photo" in generation.error
+    provider.generate.assert_not_called()
+    budget = today_budget()
+    assert (budget.reserved_usd, budget.spent_usd) == (Decimal("0"), Decimal("0"))
 
 
 def test_queued_job_runs_when_the_transaction_commits(provider, user, django_capture_on_commit_callbacks):

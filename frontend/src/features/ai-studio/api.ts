@@ -14,12 +14,29 @@ export interface ChoiceOption {
 
 export interface StudioInfo {
   enabled: boolean;
+  supports_text_to_image: boolean;
+  chat_enabled: boolean;
   daily_limit: number;
   remaining_today: number;
   max_upload_bytes: number;
   retention_days: number;
   scenes: ChoiceOption[];
   styles: ChoiceOption[];
+}
+
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface ChatRequest {
+  vehicle: string;
+  variant?: string | null;
+  messages: ChatMessage[];
+}
+
+export interface ChatResponse {
+  reply: string;
 }
 
 export interface Generation {
@@ -36,21 +53,29 @@ export interface Generation {
   finished_at: string | null;
 }
 
-export interface NewGeneration {
-  image: File;
+interface GenerationOptions {
   scene: string;
   style: string;
   variant?: string | null;
 }
 
+export type NewGeneration = GenerationOptions &
+  (
+    | { image: File; vehicle?: never; car_description?: never }
+    | { image?: never; vehicle: string; car_description?: string }
+  );
+
 const BASE = "/api/v1/ai";
 
 export const aiStudioApi = {
   studio: () => http.get<StudioInfo>(`${BASE}/studio/`).then((r) => r.data),
+  chat: (data: ChatRequest) => http.post<ChatResponse>(`${BASE}/chat/`, data).then((r) => r.data),
   list: () => http.get<Paginated<Generation>>(`${BASE}/generations/`).then((r) => r.data.results),
-  create: ({ image, scene, style, variant }: NewGeneration) => {
+  create: ({ image, vehicle, car_description, scene, style, variant }: NewGeneration) => {
     const form = new FormData();
-    form.append("image", image);
+    if (image) form.append("image", image);
+    if (vehicle) form.append("vehicle", vehicle);
+    if (car_description) form.append("car_description", car_description);
     form.append("scene", scene);
     form.append("style", style);
     if (variant) form.append("variant", variant);
@@ -94,6 +119,10 @@ function useInvalidateStudio() {
 export function useCreateGeneration() {
   const invalidate = useInvalidateStudio();
   return useMutation({ mutationFn: aiStudioApi.create, onSettled: invalidate });
+}
+
+export function useSendChatMessage() {
+  return useMutation({ mutationFn: aiStudioApi.chat });
 }
 
 export function useDeleteGeneration() {

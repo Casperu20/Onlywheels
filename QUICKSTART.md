@@ -12,10 +12,17 @@ docker compose -f infra\docker-compose.yml up -d
 
 ## 2. Start the backend API
 
-Open a second terminal:
+For a fresh database (or after resetting PostgreSQL), open a second terminal and initialize it once:
 
 ```powershell
 Set-Location backend
+uv run python manage.py migrate
+uv run python manage.py seed_demo
+```
+
+Then start the API:
+
+```powershell
 uv run python manage.py runserver
 ```
 
@@ -31,6 +38,9 @@ pnpm dev
 ```
 
 Open the web app at <http://localhost:5173>.
+
+If `frontend\.env.local` has a remote `VITE_API_URL` for Android, put `VITE_API_URL=` in
+`frontend\.env.development.local` so the browser uses the local Vite proxy. This keeps the Android URL intact.
 
 ## Stop the app
 

@@ -87,15 +87,29 @@ def configured_provider():
 def reserve_generation(
     user,
     *,
-    image: bytes,
+    image: bytes | None,
     scene: str,
     style: str,
     variant=None,
     source: str = AIGeneration.Source.USER_PHOTO,
+    vehicle=None,
+    vehicle_description: str = "",
+    car_description: str = "",
 ) -> AIGeneration:
     provider = configured_provider()
     if provider is None:
         raise AIStudioUnavailable()
+    if vehicle is not None:
+        source = AIGeneration.Source.GARAGE_VEHICLE
+        vehicle_description = str(vehicle.generation)
+    if source == AIGeneration.Source.GARAGE_VEHICLE:
+        if not provider.supports_text_to_image:
+            raise ValidationError({"vehicle": "The configured AI provider requires a car photo."})
+        if not vehicle_description:
+            raise ValidationError({"vehicle": "Saved car details are required for this generation."})
+    elif image is None:
+        raise ValidationError({"image": "A car photo is required for this generation."})
+
     estimate = Decimal(provider.estimate_cost()).quantize(Decimal("0.0001"))
     day = today()
 
@@ -118,10 +132,13 @@ def reserve_generation(
             source=source,
             scene=scene,
             style=style,
+            vehicle_description=vehicle_description,
+            car_description=car_description,
             estimated_cost=estimate,
             budget_day=day,
         )
-        generation.input_image.save("input.jpg", ContentFile(image), save=False)
+        if image is not None:
+            generation.input_image.save("input.jpg", ContentFile(image), save=False)
         generation.save()
         transaction.on_commit(lambda: _enqueue(generation.pk))
     return generation
@@ -134,10 +151,17 @@ def _enqueue(generation_id) -> None:
 
 
 def retry_generation(generation: AIGeneration) -> AIGeneration:
-    if generation.status != AIGeneration.Status.FAILED or not generation.input_image:
-        raise ValidationError({"detail": "Only failed generations with their photo can be retried."})
-    with generation.input_image.open("rb") as stored:
-        image = stored.read()
+    if generation.status != AIGeneration.Status.FAILED:
+        raise ValidationError({"detail": "Only failed generations can be retried."})
+    image = None
+    if generation.input_image:
+        with generation.input_image.open("rb") as stored:
+            image = stored.read()
+    elif (
+        generation.source != AIGeneration.Source.GARAGE_VEHICLE
+        or not generation.vehicle_description
+    ):
+        raise ValidationError({"detail": "This generation is missing its car photo or saved car details."})
     return reserve_generation(
         generation.user,
         image=image,
@@ -145,6 +169,8 @@ def retry_generation(generation: AIGeneration) -> AIGeneration:
         style=generation.style,
         variant=generation.variant,
         source=generation.source,
+        vehicle_description=generation.vehicle_description,
+        car_description=generation.car_description,
     )
 
 
@@ -203,6 +229,16 @@ def purge_generations(queryset) -> int:
 def export_generations(user) -> list[dict]:
     return list(
         user.ai_generations.values(
-            "id", "created_at", "status", "provider", "source", "scene", "style", "variant__sku", "deleted_at"
+            "id",
+            "created_at",
+            "status",
+            "provider",
+            "source",
+            "scene",
+            "style",
+            "vehicle_description",
+            "car_description",
+            "variant__sku",
+            "deleted_at",
         )
     )

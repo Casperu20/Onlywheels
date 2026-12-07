@@ -12,7 +12,8 @@ from apps.ai_studio.models import AIDailyBudget, AIGeneration
 from apps.ai_studio.providers import AIConfigurationError
 from apps.ai_studio.services import today_budget
 from apps.catalog.models import ProductType
-from tests.factories import make_product, make_tire, make_variant
+from apps.vehicles.models import UserVehicle
+from tests.factories import make_generation, make_product, make_tire, make_variant
 
 pytestmark = pytest.mark.django_db
 
@@ -40,10 +41,11 @@ def upload(data=None, name="car.jpg", content_type="image/jpeg"):
 def provider(settings, tmp_path):
     settings.AI_STUDIO_PROVIDER = "replicate"
     settings.AI_STUDIO_PRIVATE_ROOT = str(tmp_path)
-    settings.AI_STUDIO_DAILY_QUOTA = 5
+    settings.AI_STUDIO_DAILY_QUOTA = 10
     settings.AI_STUDIO_DAILY_BUDGET_USD = Decimal("5.00")
     fake = Mock()
     fake.name = "replicate"
+    fake.supports_text_to_image = False
     fake.estimate_cost.return_value = ESTIMATE
     fake.check_configuration.return_value = None
     with patch("apps.ai_studio.services.get_image_provider", return_value=fake):
@@ -82,16 +84,91 @@ def test_anonymous_users_cannot_use_the_studio():
     assert api.get(URL).status_code == 401
     assert api.post(URL, {}, format="multipart").status_code == 401
     assert api.get("/api/v1/ai/studio/").status_code == 401
+    assert api.post("/api/v1/ai/chat/", {}, format="json").status_code == 401
 
 
 def test_studio_info_reports_options_and_quota(client, provider):
     body = client.get("/api/v1/ai/studio/").json()
     assert body["enabled"] is True
-    assert body["daily_limit"] == 5
-    assert body["remaining_today"] == 5
+    assert body["supports_text_to_image"] is False
+    assert body["daily_limit"] == 10
+    assert body["remaining_today"] == 10
     assert {"value": "city_night", "label": "City at night"} in body["scenes"]
     assert any(style["value"] == "photo" for style in body["styles"])
     assert body["max_upload_bytes"] == 10 * 1024 * 1024
+
+
+def test_chat_uses_owned_car_fitment_and_selected_catalogue_wheel(client, settings, user):
+    settings.AZURE_CHAT_ENDPOINT = "https://example.services.ai.azure.com/openai/v1/responses"
+    settings.AZURE_CHAT_DEPLOYMENT = "test-chat"
+    settings.AZURE_OPENAI_API_KEY = "test-api-key"
+    settings.AI_STUDIO_CHAT_MAX_OUTPUT_TOKENS = 400
+    generation = make_generation(name="G20")
+    vehicle = UserVehicle.objects.create(user=user, generation=generation)
+    variant = make_variant(make_product(type=ProductType.WHEEL, name="CH-R"))
+    provider_response = Mock(ok=True)
+    provider_response.json.return_value = {"output_text": "The stored measurements match."}
+
+    with patch("apps.ai_studio.chat.requests.post", return_value=provider_response) as post:
+        response = client.post(
+            "/api/v1/ai/chat/",
+            {
+                "vehicle": str(vehicle.pk),
+                "variant": str(variant.pk),
+                "messages": [{"role": "user", "content": "Will this wheel fit?"}],
+            },
+            format="json",
+        )
+
+    assert response.status_code == 200, response.content
+    assert response.json() == {"reply": "The stored measurements match."}
+    request_payload = post.call_args.kwargs["json"]
+    assert request_payload["model"] == "test-chat"
+    assert request_payload["max_output_tokens"] == 400
+    assert request_payload["store"] is False
+    context_text = request_payload["input"][0]["content"]
+    assert '"make": "BMW"' in context_text
+    assert '"model": "Seria 3"' in context_text
+    assert "not proof of road legality or homologation" in context_text
+    assert variant.sku in context_text
+
+
+def test_chat_rejects_another_users_car(client, other_client, settings, user):
+    settings.AZURE_CHAT_ENDPOINT = "https://example.services.ai.azure.com/openai/v1/responses"
+    settings.AZURE_CHAT_DEPLOYMENT = "test-chat"
+    settings.AZURE_OPENAI_API_KEY = "test-api-key"
+    vehicle = UserVehicle.objects.create(user=user, generation=make_generation())
+
+    response = other_client.post(
+        "/api/v1/ai/chat/",
+        {
+            "vehicle": str(vehicle.pk),
+            "messages": [{"role": "user", "content": "What wheels fit?"}],
+        },
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert "vehicle" in error_fields(response)
+
+
+def test_chat_rejects_history_that_does_not_end_with_a_user_message(client, settings, user):
+    settings.AZURE_CHAT_ENDPOINT = "https://example.services.ai.azure.com/openai/v1/responses"
+    settings.AZURE_CHAT_DEPLOYMENT = "test-chat"
+    settings.AZURE_OPENAI_API_KEY = "test-api-key"
+    vehicle = UserVehicle.objects.create(user=user, generation=make_generation())
+
+    response = client.post(
+        "/api/v1/ai/chat/",
+        {
+            "vehicle": str(vehicle.pk),
+            "messages": [{"role": "assistant", "content": "Hello."}],
+        },
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert "messages" in error_fields(response)
 
 
 def test_disabled_studio_rejects_jobs_visibly(client, settings):
@@ -134,6 +211,96 @@ def test_valid_upload_queues_a_private_generation(client, provider, user, tmp_pa
         assert stored_image.format == "JPEG"
         assert 0x010F not in stored_image.getexif()  # metadata (e.g. GPS) stripped
     assert today_budget().reserved_usd == ESTIMATE
+
+
+def test_saved_garage_vehicle_queues_without_a_photo(client, provider, user):
+    provider.name = "azure_flux"
+    provider.supports_text_to_image = True
+    vehicle = UserVehicle.objects.create(user=user, generation=make_generation(name="G20"))
+
+    response = client.post(
+        URL,
+        {
+            "vehicle": str(vehicle.pk),
+            "scene": "studio",
+            "style": "photo",
+            "car_description": "  lowered \n suspension  ",
+        },
+        format="multipart",
+    )
+
+    assert response.status_code == 202, response.content
+    generation = AIGeneration.objects.get(pk=response.json()["id"])
+    assert generation.source == AIGeneration.Source.GARAGE_VEHICLE
+    assert generation.vehicle_description == "BMW Seria 3 G20 (2019–)"
+    assert generation.car_description == "lowered suspension"
+    assert not generation.input_image
+    assert response.json()["input_url"] is None
+
+
+def test_garage_vehicle_must_belong_to_the_requesting_user(client, other_client, provider, user):
+    provider.name = "azure_flux"
+    provider.supports_text_to_image = True
+    vehicle = UserVehicle.objects.create(user=user, generation=make_generation())
+
+    response = other_client.post(
+        URL,
+        {"vehicle": str(vehicle.pk), "scene": "studio", "style": "photo"},
+        format="multipart",
+    )
+
+    assert response.status_code == 400
+    assert "vehicle" in error_fields(response)
+    assert AIGeneration.objects.count() == 0
+
+
+def test_garage_generation_requires_text_to_image_provider(client, provider, user):
+    vehicle = UserVehicle.objects.create(user=user, generation=make_generation())
+
+    response = client.post(
+        URL,
+        {"vehicle": str(vehicle.pk), "scene": "studio", "style": "photo"},
+        format="multipart",
+    )
+
+    assert response.status_code == 400
+    assert "vehicle" in error_fields(response)
+    assert AIGeneration.objects.count() == 0
+
+
+def test_garage_generation_cannot_keep_a_photo_background(client, provider, user):
+    provider.name = "azure_flux"
+    provider.supports_text_to_image = True
+    vehicle = UserVehicle.objects.create(user=user, generation=make_generation())
+
+    response = client.post(
+        URL,
+        {"vehicle": str(vehicle.pk), "scene": "keep_background", "style": "photo"},
+        format="multipart",
+    )
+
+    assert response.status_code == 400
+    assert "scene" in error_fields(response)
+
+
+def test_create_requires_exactly_one_car_source(client, provider, user):
+    response = client.post(URL, {"scene": "city_night", "style": "photo"}, format="multipart")
+    assert response.status_code == 400
+    assert "image" in error_fields(response)
+
+    vehicle = UserVehicle.objects.create(user=user, generation=make_generation())
+    response = client.post(
+        URL,
+        {
+            "image": upload(),
+            "vehicle": str(vehicle.pk),
+            "scene": "city_night",
+            "style": "photo",
+        },
+        format="multipart",
+    )
+    assert response.status_code == 400
+    assert "image" in error_fields(response)
 
 
 @pytest.mark.parametrize(
@@ -180,16 +347,16 @@ def test_unknown_scene_and_non_wheel_variant_are_rejected(client, provider):
 
 
 def test_user_daily_quota(client, provider):
-    for _ in range(5):
+    for _ in range(10):
         assert create(client).status_code == 202
     response = create(client)
     assert response.status_code == 429
-    assert AIGeneration.objects.count() == 5
+    assert AIGeneration.objects.count() == 10
     assert client.get("/api/v1/ai/studio/").json()["remaining_today"] == 0
 
 
 def test_failed_jobs_do_not_count_towards_the_quota(client, provider):
-    for _ in range(5):
+    for _ in range(10):
         create(client)
     AIGeneration.objects.filter(pk=AIGeneration.objects.first().pk).update(status="failed")
     assert create(client).status_code == 202
@@ -250,7 +417,7 @@ def test_staff_can_stream_but_not_list_other_users_images(client, provider, db):
     assert listed_ids(api.get(URL)) == []
 
 
-def test_delete_removes_files_releases_queued_budget_but_keeps_quota(client, provider):
+def test_delete_removes_files_releases_queued_budget_but_keeps_quota(client, provider, settings):
     generation_id = create(client).json()["id"]
     generation = AIGeneration.objects.get(pk=generation_id)
     storage, name = generation.input_image.storage, generation.input_image.name
@@ -266,7 +433,7 @@ def test_delete_removes_files_releases_queued_budget_but_keeps_quota(client, pro
     assert generation.status == "cancelled"
     assert not generation.input_image
     assert today_budget().reserved_usd == Decimal("0")
-    assert client.get("/api/v1/ai/studio/").json()["remaining_today"] == 4
+    assert client.get("/api/v1/ai/studio/").json()["remaining_today"] == settings.AI_STUDIO_DAILY_QUOTA - 1
 
 
 def test_retry_a_failed_generation_reuses_its_photo(client, provider):
@@ -283,6 +450,33 @@ def test_retry_a_failed_generation_reuses_its_photo(client, provider):
     assert retried.input_image.name != original.input_image.name
     with retried.input_image.open("rb") as copy:
         assert copy.read().startswith(b"\xff\xd8")
+
+
+def test_retry_a_failed_garage_generation_reuses_saved_car_details(client, provider, user):
+    provider.name = "azure_flux"
+    provider.supports_text_to_image = True
+    vehicle = UserVehicle.objects.create(user=user, generation=make_generation(name="G20"))
+    response = client.post(
+        URL,
+        {
+            "vehicle": str(vehicle.pk),
+            "scene": "studio",
+            "style": "photo",
+            "car_description": "black paint",
+        },
+        format="multipart",
+    )
+    generation_id = response.json()["id"]
+    AIGeneration.objects.filter(pk=generation_id).update(status="failed")
+
+    retried_response = client.post(f"{URL}{generation_id}/retry/")
+
+    assert retried_response.status_code == 202, retried_response.content
+    retried = AIGeneration.objects.get(pk=retried_response.json()["id"])
+    assert retried.source == AIGeneration.Source.GARAGE_VEHICLE
+    assert retried.vehicle_description == "BMW Seria 3 G20 (2019–)"
+    assert retried.car_description == "black paint"
+    assert not retried.input_image
 
 
 def test_only_failed_generations_can_be_retried(client, provider):
@@ -309,6 +503,15 @@ def test_export_lists_ai_generations_without_image_urls(client, provider, user):
     from apps.accounts.services import export_user_data
 
     create(client)
+    garage_generation = AIGeneration.objects.create(
+        user=user,
+        provider="azure_flux",
+        source=AIGeneration.Source.GARAGE_VEHICLE,
+        vehicle_description="BMW Seria 3 G20 (2019–)",
+        car_description="black paint",
+    )
     exported = export_user_data(user)["ai_generations"]
-    assert exported[0]["scene"] == "city_night"
-    assert "input_image" not in exported[0]
+    garage_export = next(item for item in exported if str(item["id"]) == str(garage_generation.pk))
+    assert garage_export["vehicle_description"] == "BMW Seria 3 G20 (2019–)"
+    assert garage_export["car_description"] == "black paint"
+    assert "input_image" not in garage_export

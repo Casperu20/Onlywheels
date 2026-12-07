@@ -4,6 +4,7 @@ from .base import (
     AIConfigurationError,
     AIModerationError,
     AIProviderError,
+    AIReferenceImageError,
     GenerationRequest,
     GenerationResult,
     ImageProvider,
@@ -13,6 +14,7 @@ __all__ = [
     "AIConfigurationError",
     "AIModerationError",
     "AIProviderError",
+    "AIReferenceImageError",
     "GenerationRequest",
     "GenerationResult",
     "ImageProvider",
@@ -33,4 +35,14 @@ def get_image_provider(name: str | None = None) -> ImageProvider | None:
         from .fal import FalProvider
 
         return FalProvider()
-    raise AIConfigurationError(f"Unknown AI_STUDIO_PROVIDER {name!r}; use 'replicate' or 'fal'.")
+    if name == "azure_openai":
+        from .azure_openai import AzureOpenAIProvider
+
+        return AzureOpenAIProvider()
+    if name == "azure_flux":
+        from .azure_flux import AzureFluxProvider
+
+        return AzureFluxProvider()
+    raise AIConfigurationError(
+        f"Unknown AI_STUDIO_PROVIDER {name!r}; use 'replicate', 'fal', 'azure_openai', or 'azure_flux'."
+    )

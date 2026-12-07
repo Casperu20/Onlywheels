@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +9,20 @@ import { AIStudioPage } from "@/routes/AIStudioPage";
 const state = vi.hoisted(() => ({
   info: null as StudioInfo | null,
   generations: [] as Generation[],
+  garageVehicles: [] as Array<{
+    id: string;
+    generation: {
+      name: string;
+      year_from: number;
+      year_to: number | null;
+      make: { name: string };
+      model: { name: string };
+    };
+    nickname: string;
+    is_default: boolean;
+  }>,
   create: vi.fn(),
+  sendChat: vi.fn(),
   remove: vi.fn(),
   retry: vi.fn(),
 }));
@@ -19,14 +32,63 @@ vi.mock("@/features/ai-studio", () => ({
   useStudioInfo: () => ({ data: state.info, isPending: false }),
   useGenerations: () => ({ data: state.generations, isError: false }),
   useCreateGeneration: () => ({ mutate: state.create, isPending: false }),
+  useSendChatMessage: () => ({ mutate: state.sendChat, isPending: false }),
   useDeleteGeneration: () => ({ mutate: state.remove, isPending: false }),
   useRetryGeneration: () => ({ mutate: state.retry, isPending: false }),
   usePrivateImage: (url: string | null) => ({ src: url ? `blob:${url}` : null, isError: false }),
 }));
 
+vi.mock("@/features/vehicle", () => ({
+  useMyVehicles: () => ({ data: state.garageVehicles, isPending: false, isError: false }),
+  vehicleLabel: (generation: {
+    make: { name: string };
+    model: { name: string };
+    name: string;
+    year_from: number;
+    year_to: number | null;
+  }) => `${generation.make.name} ${generation.model.name} ${generation.name} (${generation.year_from}–${generation.year_to ?? "present"})`,
+}));
+
+vi.mock("@/features/catalog", () => {
+  const variant = {
+    id: "wheel-variant",
+    finish: "black",
+    diameter_in: 18,
+    width_in: "8.0",
+    pcd: "5x112",
+    et_mm: 35,
+    price: "1890.00",
+  };
+  const product = {
+    id: "wheel-product",
+    slug: "bbs-ch-r",
+    type: "wheel",
+    name: "CH-R",
+    brand: { name: "BBS" },
+    style: "mesh",
+    image: "/wheel.jpg",
+    min_price: "1890.00",
+    cheapest_variant: variant,
+    variants: [variant],
+  };
+
+  return {
+    ProductPhoto: ({ src }: { src: string | null }) => <img src={src ?? undefined} alt="" />,
+    useProducts: () => ({ data: { results: [product], next: null }, isPending: false, isError: false }),
+    useProduct: (slug: string) => ({
+      data: slug ? product : undefined,
+      isPending: false,
+      isError: false,
+    }),
+    variantSummary: () => '18" · 8J · 5×112 · ET35',
+  };
+});
+
 const INFO: StudioInfo = {
   enabled: true,
-  daily_limit: 5,
+  supports_text_to_image: true,
+  chat_enabled: false,
+  daily_limit: 10,
   remaining_today: 3,
   max_upload_bytes: 1024,
   retention_days: 30,
@@ -69,7 +131,9 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn();
   state.info = { ...INFO };
   state.generations = [];
+  state.garageVehicles = [];
   state.create.mockReset();
+  state.sendChat.mockReset();
   state.remove.mockReset();
   state.retry.mockReset();
 });
@@ -85,7 +149,7 @@ describe("AIStudioPage", () => {
   it("uploads a photo with the chosen wheel, scene and style", async () => {
     renderPage("/ai-studio?variant=v-1&wheel=BBS%20CH-R%2019%22");
     expect(screen.getByText('BBS CH-R 19"')).toBeInTheDocument();
-    expect(screen.getByText("Mai ai 3 din 5 generări azi.")).toBeInTheDocument();
+    expect(screen.getByText("Mai ai 3 din 10 generări azi.")).toBeInTheDocument();
 
     const file = photo();
     await userEvent.upload(screen.getByLabelText("Fotografia mașinii"), file);
@@ -94,6 +158,107 @@ describe("AIStudioPage", () => {
 
     expect(state.create).toHaveBeenCalledWith(
       { image: file, scene: "studio", style: "photo", variant: "v-1" },
+      expect.anything(),
+    );
+  });
+
+  it("sends a question with the selected Garage car and catalogue wheel", async () => {
+    state.info = { ...INFO, chat_enabled: true };
+    state.garageVehicles = [
+      {
+        id: "garage-car",
+        generation: {
+          name: "G20",
+          year_from: 2019,
+          year_to: null,
+          make: { name: "BMW" },
+          model: { name: "Seria 3" },
+        },
+        nickname: "Daily",
+        is_default: true,
+      },
+    ];
+    renderPage("/ai-studio?variant=wheel-variant&wheel=BBS%20CH-R%2018%22");
+
+    await userEvent.click(screen.getByRole("button", { name: "Întreabă despre mașina mea" }));
+    await userEvent.type(screen.getByLabelText("Întrebarea ta"), "Ce jante se potrivesc?");
+    await userEvent.click(screen.getByRole("button", { name: "Trimite" }));
+
+    expect(state.sendChat).toHaveBeenCalledWith(
+      {
+        vehicle: "garage-car",
+        variant: "wheel-variant",
+        messages: [{ role: "user", content: "Ce jante se potrivesc?" }],
+      },
+      expect.objectContaining({ onSuccess: expect.any(Function), onError: expect.any(Function) }),
+    );
+    expect(screen.getByText("Ce jante se potrivesc?")).toBeInTheDocument();
+    expect(screen.getByText("Janta selectată: BBS CH-R 18\"")).toBeInTheDocument();
+  });
+
+  it("generates from a saved Garage car and optional description without a photo", async () => {
+    state.garageVehicles = [
+      {
+        id: "garage-car",
+        generation: {
+          name: "G20",
+          year_from: 2019,
+          year_to: null,
+          make: { name: "BMW" },
+          model: { name: "Seria 3" },
+        },
+        nickname: "Daily",
+        is_default: true,
+      },
+    ];
+    renderPage();
+
+    await userEvent.click(screen.getByRole("radio", { name: /Folosește o mașină din Garajul meu/ }));
+    await userEvent.type(screen.getByLabelText("Descrie mașina (opțional)"), "lowered suspension");
+    await userEvent.click(screen.getByRole("button", { name: /Generează imaginea/ }));
+
+    expect(state.create).toHaveBeenCalledWith(
+      {
+        vehicle: "garage-car",
+        car_description: "lowered suspension",
+        scene: "city_night",
+        style: "photo",
+        variant: null,
+      },
+      expect.anything(),
+    );
+    expect(screen.queryByLabelText("Fotografia mașinii")).not.toBeInTheDocument();
+  });
+
+  it("links to My Garage when the user has no saved cars", async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole("radio", { name: /Folosește o mașină din Garajul meu/ }));
+
+    expect(screen.getByRole("link", { name: "Adaugă o mașină în Garajul meu" })).toHaveAttribute(
+      "href",
+      "/account/garage",
+    );
+    expect(screen.getByRole("button", { name: /Generează imaginea/ })).toBeDisabled();
+    expect(screen.queryByLabelText("Descrie mașina (opțional)")).not.toBeInTheDocument();
+  });
+
+  it("chooses a catalogue wheel without losing the uploaded car photo", async () => {
+    renderPage();
+    const file = photo();
+    await userEvent.upload(screen.getByLabelText("Fotografia mașinii"), file);
+    await userEvent.click(screen.getByRole("button", { name: "Alege din catalog" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Alege dimensiunea și finisajul" }));
+    expect(screen.getByRole("heading", { name: "Alege dimensiunea și finisajul" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /18" · 8J · 5×112 · ET35/ }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Previzualizare fotografie" })).toHaveAttribute("src", "blob:preview");
+    expect(screen.getByText('BBS CH-R 18" · 8J · 5×112 · ET35 · Negru')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /Generează imaginea/ }));
+    expect(state.create).toHaveBeenCalledWith(
+      { image: file, scene: "city_night", style: "photo", variant: "wheel-variant" },
       expect.anything(),
     );
   });
@@ -129,6 +294,23 @@ describe("AIStudioPage", () => {
     expect(screen.getByRole("link", { name: /Descarcă/ })).toHaveAttribute("download");
     await userEvent.click(screen.getByRole("button", { name: /Șterge/ }));
     expect(state.remove).toHaveBeenCalledWith(generation({}).id, expect.anything());
+  });
+
+  it("opens a full-size preview with download and closes it with Escape", async () => {
+    state.generations = [generation({})];
+    renderPage();
+
+    await userEvent.click(screen.getByRole("button", { name: "Vezi imaginea la dimensiune completă" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Previzualizare imagine" });
+    expect(within(dialog).getByRole("img", { name: "Imagine generată cu AI" })).toHaveAttribute(
+      "src",
+      "blob:/api/v1/ai/generations/1/result/",
+    );
+    expect(within(dialog).getByRole("link", { name: "Descarcă" })).toHaveAttribute("download");
+
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("shows progress for running jobs and retry for failed ones", async () => {

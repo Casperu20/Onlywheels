@@ -72,8 +72,8 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         generations = 0
         for make_name, models in VEHICLES.items():
-            make, _ = VehicleMake.objects.update_or_create(
-                slug=slugify(make_name), defaults={"name": make_name}
+            make, _ = VehicleMake.objects.get_or_create(
+                name=make_name, defaults={"slug": slugify(make_name)}
             )
             for model_name, rows in models.items():
                 model, _ = VehicleModel.objects.update_or_create(

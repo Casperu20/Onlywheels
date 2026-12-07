@@ -1,3 +1,4 @@
+import io
 import logging
 from datetime import timedelta
 from decimal import Decimal
@@ -7,6 +8,7 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
+from PIL import Image, ImageOps
 
 from .models import AIGeneration
 from .options import build_prompt
@@ -14,6 +16,7 @@ from .providers import (
     AIConfigurationError,
     AIModerationError,
     AIProviderError,
+    AIReferenceImageError,
     GenerationRequest,
     get_image_provider,
 )
@@ -28,6 +31,10 @@ MESSAGES = {
     "moderation": "The AI provider's safety filter rejected this photo or result. Try a different photo.",
     "unavailable": "The AI studio is not available right now. You can retry later.",
     "failed": "The image could not be generated. You can retry it.",
+    "reference_image": (
+        "The selected wheel has no usable catalogue photo for visual matching. "
+        "Choose a wheel with a product photo."
+    ),
 }
 
 
@@ -51,15 +58,50 @@ def generate_image_task(generation_id: str) -> None:
         if provider is None:
             raise AIConfigurationError("AI studio provider disabled after the job was queued.")
         provider.check_configuration()
-        with generation.input_image.open("rb") as stored:
-            image = stored.read()
+        image = None
+        if generation.input_image:
+            with generation.input_image.open("rb") as stored:
+                image = stored.read()
+        elif generation.source != AIGeneration.Source.GARAGE_VEHICLE:
+            raise AIProviderError("This generation is missing its car photo.", charged=False)
+        if image is None and not provider.supports_text_to_image:
+            raise AIProviderError("The configured provider requires a car photo.", charged=False)
+        wheel_reference = None
+        if provider.name == "azure_flux" and generation.variant_id:
+            media = generation.variant.product.media.order_by("position", "created_at").first()
+            if media is None:
+                raise AIReferenceImageError(
+                    "The selected wheel has no catalogue photo for visual matching."
+                )
+            try:
+                with media.image.open("rb") as stored:
+                    with Image.open(stored) as wheel_image:
+                        if wheel_image.width * wheel_image.height > settings.AI_STUDIO_MAX_PIXELS:
+                            raise AIReferenceImageError(
+                                "The selected wheel catalogue photo exceeds the image size limit."
+                            )
+                        wheel_image.load()
+                        wheel_image = ImageOps.exif_transpose(wheel_image)
+                        wheel_image.thumbnail((1024, 1024))
+                        if wheel_image.mode != "RGB":
+                            wheel_image = wheel_image.convert("RGB")
+                        buffer = io.BytesIO()
+                        wheel_image.save(buffer, format="JPEG", quality=90, optimize=True)
+                        wheel_reference = buffer.getvalue()
+            except AIReferenceImageError:
+                raise
+            except (OSError, Image.DecompressionBombError, SyntaxError, ValueError) as exc:
+                raise AIReferenceImageError(
+                    "The selected wheel catalogue photo could not be read."
+                ) from exc
         result = provider.generate(
             GenerationRequest(
-                prompt=build_prompt(generation),
+                prompt=build_prompt(generation, has_wheel_reference=wheel_reference is not None),
                 scene=generation.scene,
                 angle=generation.angle,
                 style=generation.style,
                 image_bytes=image,
+                reference_image_bytes=wheel_reference,
             )
         )
     except AIProviderError as exc:
@@ -86,7 +128,9 @@ def generate_image_task(generation_id: str) -> None:
 
 
 def _fail(generation_id, exc: Exception, charged: bool | None) -> None:
-    if isinstance(exc, AIModerationError):
+    if isinstance(exc, AIReferenceImageError):
+        message = MESSAGES["reference_image"]
+    elif isinstance(exc, AIModerationError):
         message = MESSAGES["moderation"]
     elif isinstance(exc, AIConfigurationError):
         message = MESSAGES["unavailable"]

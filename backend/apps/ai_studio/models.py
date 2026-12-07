@@ -11,6 +11,7 @@ class AIGeneration(TimeStampedModel):
     class Source(models.TextChoices):
         RENDER_3D = "3d_render", "3D showroom render"
         USER_PHOTO = "user_photo", "Customer photo"
+        GARAGE_VEHICLE = "garage_vehicle", "Saved garage vehicle"
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Queued"
@@ -26,6 +27,8 @@ class AIGeneration(TimeStampedModel):
     scene = models.CharField(max_length=60, blank=True, help_text="e.g. city_night, mountain_road")
     angle = models.CharField(max_length=30, blank=True)
     style = models.CharField(max_length=30, blank=True)
+    vehicle_description = models.CharField(max_length=400, blank=True)
+    car_description = models.CharField(max_length=500, blank=True)
     input_image = models.ImageField(upload_to=input_upload_to, storage=get_ai_storage, blank=True)
     result_image = models.ImageField(upload_to=result_upload_to, storage=get_ai_storage, blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.QUEUED)
