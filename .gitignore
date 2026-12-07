@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 !.env.prod.example
+host-credentials.txt
 
 # OS / editors
 .DS_Store
