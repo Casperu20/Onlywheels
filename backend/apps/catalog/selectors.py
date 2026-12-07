@@ -1,4 +1,4 @@
-from django.db.models import Exists, OuterRef, Prefetch, QuerySet, Subquery, Value
+from django.db.models import Exists, OuterRef, Prefetch, Q, QuerySet, Subquery, Value
 
 from apps.inventory.models import in_stock_q
 from apps.reviews.models import Favorite
@@ -10,10 +10,15 @@ def active_variants() -> QuerySet[ProductVariant]:
     return ProductVariant.objects.filter(is_active=True)
 
 
-def product_base() -> QuerySet[Product]:
+def product_base(*, include_showroom_only: bool = False) -> QuerySet[Product]:
     """Active products with everything the list/detail serializers need, without N+1 queries."""
+    products = Product.objects
+    if include_showroom_only:
+        products = products.filter(Q(is_active=True, showroom_only=False) | Q(showroom_only=True))
+    else:
+        products = products.filter(is_active=True, showroom_only=False)
     return (
-        Product.objects.filter(is_active=True)
+        products
         .select_related("brand", "category", "model_3d")
         .prefetch_related(
             Prefetch(

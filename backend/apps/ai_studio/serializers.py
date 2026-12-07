@@ -50,7 +50,12 @@ class AIGenerationCreateSerializer(serializers.Serializer):
     scene = serializers.ChoiceField(choices=SCENE_CHOICES)
     style = serializers.ChoiceField(choices=STYLE_CHOICES, default="photo")
     variant = serializers.PrimaryKeyRelatedField(
-        queryset=ProductVariant.objects.filter(is_active=True, product__is_active=True, product__type__in=WHEEL_TYPES),
+        queryset=ProductVariant.objects.filter(
+            is_active=True,
+            product__is_active=True,
+            product__showroom_only=False,
+            product__type__in=WHEEL_TYPES,
+        ),
         required=False,
         allow_null=True,
         error_messages={"does_not_exist": "Choose an active wheel or wheel set."},

@@ -46,8 +46,6 @@ function ProductView({ product, vehicleLabel }: { product: ProductDetail; vehicl
   const [variantId, setVariantId] = useState(preferred?.id);
   const [quantity, setQuantity] = useState(defaultQuantity(product.type));
   const variant = product.variants.find((v) => v.id === variantId) ?? preferred;
-  const isWheelOrSet = product.type === "wheel" || product.type === "set";
-  const [viewMode, setViewMode] = useState<"photo" | "vector">("photo");
   const image = product.media[0];
   const navigate = useNavigate();
   const addToCart = useCartActions().add;
@@ -85,7 +83,7 @@ function ProductView({ product, vehicleLabel }: { product: ProductDetail; vehicl
       <div className="grid gap-10 lg:grid-cols-2">
         <figure className="relative">
           <div className="overflow-hidden rounded-3xl border border-white/[0.07]">
-            {viewMode === "vector" || !image?.image ? (
+            {!image?.image ? (
               <div className="relative grid aspect-square w-full place-items-center overflow-hidden bg-studio p-8">
                 <WheelVisual
                   type={product.type}
@@ -104,47 +102,20 @@ function ProductView({ product, vehicleLabel }: { product: ProductDetail; vehicl
           </div>
           <FavoriteButton productId={product.id} isFavorite={product.is_favorite} className="absolute top-4 right-4 z-10" />
 
-          {isWheelOrSet && image?.image && (
-            <div className="mt-3 flex gap-2">
-              <button
-                type="button"
-                onClick={() => setViewMode("photo")}
-                className={cn(
-                  "rounded-full px-3 py-1 text-xs font-semibold transition-colors",
-                  viewMode === "photo"
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-white/10 text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {t("product.photoTab", "Foto")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("vector")}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors",
-                  viewMode === "vector"
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-white/10 text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <span>{t("product.studioTab", "Studio 2D")}</span>
-                {variant?.finish && (
-                  <span className="opacity-75">({t(`catalog.finishes.${variant.finish}`)})</span>
-                )}
-              </button>
-            </div>
-          )}
-
-          {viewMode === "photo" && image?.credit && (
-            <figcaption className="mt-2 text-[11px] text-muted-foreground">
-              {image.credit_url ? (
-                <a href={image.credit_url} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                  {t("product.photo", { credit: image.credit })}
-                </a>
-              ) : (
-                t("product.photo", { credit: image.credit })
+          {(image?.credit || product.description) && (
+            <figcaption className="mt-3 space-y-3">
+              {image?.credit && (
+                <p className="text-[11px] text-muted-foreground">
+                  {image.credit_url ? (
+                    <a href={image.credit_url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                      {t("product.photo", { credit: image.credit })}
+                    </a>
+                  ) : (
+                    t("product.photo", { credit: image.credit })
+                  )}
+                </p>
               )}
+              {product.description && <p className="leading-relaxed text-muted-foreground">{product.description}</p>}
             </figcaption>
           )}
         </figure>
@@ -250,7 +221,6 @@ function ProductView({ product, vehicleLabel }: { product: ProductDetail; vehicl
             </div>
           )}
 
-          {product.description && <p className="leading-relaxed text-muted-foreground">{product.description}</p>}
         </div>
       </div>
 

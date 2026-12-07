@@ -23,7 +23,7 @@ from .serializers import (
 
 @extend_schema(tags=["catalog"])
 class BrandViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = Brand.objects.filter(products__is_active=True).distinct()
+    queryset = Brand.objects.filter(products__is_active=True, products__showroom_only=False).distinct()
     serializer_class = BrandSerializer
     permission_classes = (AllowAny,)
     pagination_class = None
@@ -60,13 +60,27 @@ class CarModel3DListView(generics.ListAPIView):
 
 
 @extend_schema_view(
+    list=extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "showroom",
+                OpenApiTypes.BOOL,
+                description="Include display-only wheels reserved for the 3D showroom.",
+            )
+        ]
+    ),
     retrieve=extend_schema(
         parameters=[
             OpenApiParameter(
                 "vehicle",
                 OpenApiTypes.UUID,
                 description="Vehicle generation id: adds a `fitment` result to every variant",
-            )
+            ),
+            OpenApiParameter(
+                "showroom",
+                OpenApiTypes.BOOL,
+                description="Include display-only wheels reserved for the 3D showroom.",
+            ),
         ]
     )
 )
@@ -78,7 +92,8 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
     filterset_class = ProductFilter
 
     def get_queryset(self):
-        queryset = product_base()
+        include_showroom_only = self.request.query_params.get("showroom", "").lower() in {"1", "true"}
+        queryset = product_base(include_showroom_only=include_showroom_only)
         if self.action == "retrieve":
             return annotate_listing(queryset, user=self.request.user)
         # The list is annotated by ProductFilter, together with the variant filters.

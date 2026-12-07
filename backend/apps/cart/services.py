@@ -12,7 +12,7 @@ from .models import Cart, CartItem
 
 
 def purchasable_variants() -> QuerySet[ProductVariant]:
-    return ProductVariant.objects.filter(is_active=True, product__is_active=True)
+    return ProductVariant.objects.filter(is_active=True, product__is_active=True, product__showroom_only=False)
 
 
 def get_cart(user) -> Cart:
@@ -22,7 +22,7 @@ def get_cart(user) -> Cart:
 
 def cart_items(cart: Cart) -> QuerySet[CartItem]:
     return cart.items.select_related("variant__product__brand", "variant__stock").filter(
-        variant__is_active=True, variant__product__is_active=True
+        variant__is_active=True, variant__product__is_active=True, variant__product__showroom_only=False
     )
 
 

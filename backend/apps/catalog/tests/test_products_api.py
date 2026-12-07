@@ -40,6 +40,19 @@ def test_inactive_products_and_variants_are_hidden(api_client):
     assert slugs(api_client.get(URL)) == []
 
 
+def test_showroom_only_product_is_available_only_in_showroom(api_client):
+    product = make_product(is_active=False, showroom_only=True)
+    make_variant(product, is_active=True)
+
+    assert slugs(api_client.get(URL)) == []
+    assert slugs(api_client.get(URL, {"showroom": "1"})) == [product.slug]
+    assert api_client.get(f"{URL}{product.slug}/").status_code == 404
+
+    response = api_client.get(f"{URL}{product.slug}/", {"showroom": "1"})
+    assert response.status_code == 200
+    assert response.json()["showroom_only"] is True
+
+
 def test_variant_filters_must_match_the_same_variant(api_client):
     product = make_product()
     make_variant(product, diameter_in=18, finish="silver")
@@ -166,6 +179,7 @@ def test_detail_model_3d_is_optional(api_client):
     product = make_product()
     make_variant(product)
     assert api_client.get(f"{URL}{product.slug}/").json()["model_3d"] is None
+    assert api_client.get(URL).json()["results"][0]["has_3d"] is False
 
     Model3D.objects.create(
         product=product,
@@ -175,6 +189,7 @@ def test_detail_model_3d_is_optional(api_client):
     data = api_client.get(f"{URL}{product.slug}/").json()["model_3d"]
     assert data["glb_file"].endswith(".glb")
     assert data["finish_materials"]["silver"]["color"] == "#c9ccd1"
+    assert api_client.get(URL).json()["results"][0]["has_3d"] is True
 
 
 def test_has_3d_filter_lists_only_products_with_a_model(api_client, settings, tmp_path):

@@ -120,6 +120,7 @@ class ProductListSerializer(serializers.ModelSerializer):
     """Requires a queryset from selectors.product_base() + annotate_listing()."""
 
     brand = BrandMiniSerializer(read_only=True)
+    has_3d = serializers.SerializerMethodField()
     min_price = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
     old_price = serializers.SerializerMethodField()
     in_stock = serializers.BooleanField(read_only=True)
@@ -139,6 +140,8 @@ class ProductListSerializer(serializers.ModelSerializer):
             "brand",
             "style",
             "badge",
+            "showroom_only",
+            "has_3d",
             "rating_avg",
             "rating_count",
             "min_price",
@@ -175,6 +178,9 @@ class ProductListSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         url = media[0].image.url
         return request.build_absolute_uri(url) if request else url
+
+    def get_has_3d(self, obj: Product) -> bool:
+        return getattr(obj, "model_3d", None) is not None
 
     def get_finishes(self, obj: Product) -> list[str]:
         return sorted({v.finish for v in obj.variants.all() if v.finish})

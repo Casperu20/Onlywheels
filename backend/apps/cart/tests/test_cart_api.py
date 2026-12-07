@@ -64,6 +64,15 @@ def test_inactive_variant_cannot_be_added(auth_client):
     assert response.status_code == 400
 
 
+def test_showroom_only_variant_cannot_be_added_even_if_product_is_active(auth_client):
+    product = make_product(is_active=True, showroom_only=True)
+    variant = make_variant(product)
+
+    response = auth_client.post(f"{URL}items/", {"variant_id": str(variant.pk)}, format="json")
+
+    assert response.status_code == 400
+
+
 def test_merge_guest_cart(auth_client, user, variant):
     add_item(get_cart(user), variant, 2)
     other = make_variant(make_product())

@@ -55,6 +55,8 @@ export interface ProductListItem {
   brand: BrandMini;
   style: WheelStyle | "";
   badge: Badge | "";
+  showroom_only: boolean;
+  has_3d: boolean;
   rating_avg: string;
   rating_count: number;
   min_price: string;
@@ -92,11 +94,14 @@ const BASE = "/api/v1/catalog";
 export const catalogApi = {
   products: (params: Record<string, string>) =>
     apiClient<Paginated<ProductListItem>>({ url: `${BASE}/products/`, method: "GET", params }),
-  product: (slug: string, vehicle?: string) =>
+  product: (slug: string, vehicle?: string, showroom = false) =>
     apiClient<ProductDetail>({
       url: `${BASE}/products/${encodeURIComponent(slug)}/`,
       method: "GET",
-      params: vehicle ? { vehicle } : undefined,
+      params: {
+        ...(vehicle ? { vehicle } : {}),
+        ...(showroom ? { showroom: "1" } : {}),
+      },
     }),
   brands: () => apiClient<Brand[]>({ url: `${BASE}/brands/`, method: "GET" }),
 };

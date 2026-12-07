@@ -525,6 +525,8 @@ The result is labelled as an AI illustration: it is not an exact product photo a
 
 `/showroom` lists active wheels and shows one at a time with finish and size selectors. The default is the wheel-only view. If at least one usable car has been uploaded in Django Admin, visitors can switch to a car view; the active garage vehicle is matched when possible, otherwise the first available car is selected. The view and selected car are stored in the URL alongside the product and variant.
 
+For a display-only wheel with unverified dimensions or fitment, set **Showroom only** on its product in Django Admin. It remains available in the 3D showroom but is excluded from the catalogue, cart, checkout and AI Studio; keep it inactive as well. The showroom hides its price and purchase links and displays the product description for the demo warning and asset attribution.
+
 **Free fallback, no assets needed:** a wheel without an uploaded `.glb` is drawn in code (`frontend/src/features/showroom3d/procedural.ts` + `GenericWheel` in `ModelCanvas.tsx`). Diameter, width and bolt pattern come from the selected variant, the finish colours the rim, and the spoke count (5/6/7/9/10) is picked per product from its slug. A "Generic 3D preview" banner tells the visitor the spoke design is indicative. Uploading a real model (steps below) replaces the generic wheel for that product only.
 
 1. Get a wheel model whose licence allows **commercial use on a website** (manufacturer/supplier asset, or a paid/CC-BY model). Keep the licence and the author credit with your records; `Model3D` has no credit field, so if the licence requires visible attribution, add it to the product description.

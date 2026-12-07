@@ -17,7 +17,7 @@ import { formatPrice } from "@/lib/format";
 import { useCarModels, type CarModel } from "./api";
 import { WheelViewer } from "./WheelViewer";
 
-const LIST_PARAMS = { type: "wheel", page_size: "100" };
+const LIST_PARAMS = { type: "wheel", page_size: "100", showroom: "1" };
 
 export function ShowroomPage() {
   const { t } = useTranslation();
@@ -26,7 +26,8 @@ export function ShowroomPage() {
   const carModels = useCarModels();
   const activeVehicle = useVehicleStore((state) => state.active);
   const activeGeneration = useGeneration(activeVehicle?.id);
-  const slug = searchParams.get("product") ?? products.data?.results[0]?.slug ?? null;
+  const showroomProduct = products.data?.results.find((product) => product.has_3d);
+  const slug = searchParams.get("product") ?? showroomProduct?.slug ?? products.data?.results[0]?.slug ?? null;
 
   let body;
   if (slug) {
@@ -92,7 +93,7 @@ function ShowroomStage({
   carModelsError: boolean;
   preferredVehicleModelId?: string;
 }) {
-  const product = useProduct(slug);
+  const product = useProduct(slug, undefined, true);
   if (product.isError) return <ProductError />;
   if (!product.data) return <PageLoader />;
   return (
@@ -273,19 +274,28 @@ function Configurator({
           </div>
         )}
 
-        {variant && <p className="text-2xl font-bold">{formatPrice(variant.price, locale)}</p>}
-        <p className="text-xs text-muted-foreground">{t("showroom.illustrative")}</p>
+        {product.showroom_only ? (
+          <div className="space-y-2 rounded-md border border-border p-3 text-sm">
+            <p className="font-semibold">{t("showroom.demoOnly")}</p>
+            <p className="whitespace-pre-line break-words text-muted-foreground">{product.description}</p>
+          </div>
+        ) : (
+          <>
+            {variant && <p className="text-2xl font-bold">{formatPrice(variant.price, locale)}</p>}
+            <p className="text-xs text-muted-foreground">{t("showroom.illustrative")}</p>
 
-        <div className="flex flex-col gap-2">
-          <Button asChild>
-            <Link to={`/catalog/${product.slug}`}>{t("showroom.viewProduct")}</Link>
-          </Button>
-          <Button asChild variant="secondary">
-            <Link to={aiStudioLink}>
-              <Sparkles aria-hidden /> {t("product.tryAiStudio")}
-            </Link>
-          </Button>
-        </div>
+            <div className="flex flex-col gap-2">
+              <Button asChild>
+                <Link to={`/catalog/${product.slug}`}>{t("showroom.viewProduct")}</Link>
+              </Button>
+              <Button asChild variant="secondary">
+                <Link to={aiStudioLink}>
+                  <Sparkles aria-hidden /> {t("product.tryAiStudio")}
+                </Link>
+              </Button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

@@ -39,3 +39,6 @@ Press `Ctrl+C` in the backend and frontend terminals. To stop PostgreSQL:
 ```powershell
 docker compose -f infra\docker-compose.yml down
 ```
+
+- admn test@test.com
+- usr test_email@gmail.com

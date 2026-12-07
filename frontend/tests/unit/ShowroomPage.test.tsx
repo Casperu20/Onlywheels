@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   details: {} as Record<string, ProductDetail>,
   detailError: false,
   listParams: null as Record<string, string> | null,
+  productRequest: null as { slug: string; showroom: boolean } | null,
   cars: [] as CarModel[],
   carModelsError: false,
   activeVehicleId: undefined as string | undefined,
@@ -23,10 +24,12 @@ vi.mock("@/features/catalog/hooks", () => ({
     state.listParams = params;
     return state.list;
   },
-  useProduct: (slug: string) =>
-    state.detailError
+  useProduct: (slug: string, _vehicle?: string, showroom = false) => {
+    state.productRequest = { slug, showroom };
+    return state.detailError
       ? { isPending: false, isError: true, data: undefined }
-      : { isPending: false, isError: false, data: state.details[slug] },
+      : { isPending: false, isError: false, data: state.details[slug] };
+  },
 }));
 
 vi.mock("@/features/showroom3d/WheelViewer", () => ({
@@ -115,6 +118,8 @@ function product(slug: string, name: string, fields: Partial<ProductDetail> = {}
     brand: { name: "BBS", slug: "bbs" },
     style: "",
     badge: "",
+    showroom_only: false,
+    has_3d: true,
     rating_avg: "0",
     rating_count: 0,
     min_price: "1500.00",
@@ -165,6 +170,7 @@ beforeEach(() => {
   state.list = { data: { results: [CHR, SR] }, isPending: false, isError: false };
   state.details = { "ch-r": CHR, sr: SR };
   state.detailError = false;
+  state.productRequest = null;
   state.cars = [];
   state.carModelsError = false;
   state.activeVehicleId = undefined;
@@ -175,9 +181,39 @@ describe("ShowroomPage", () => {
   it("lists every wheel (generic 3D for those without a model) and opens the first one", () => {
     renderPage();
     expect(state.listParams).toMatchObject({ type: "wheel" });
+    expect(state.listParams).toHaveProperty("showroom", "1");
     expect(state.listParams).not.toHaveProperty("has_3d");
+    expect(state.productRequest).toEqual({ slug: "ch-r", showroom: true });
     expect(viewer()).toBe("BBS CH-R|silver|/media/models3d/ch-r.glb|/media/ch-r.jpg");
     expect(screen.getByRole("link", { name: "Vezi produsul" })).toHaveAttribute("href", "/catalog/ch-r");
+  });
+
+  it("prefers the demo-only wheel and hides purchase links", () => {
+    const demo = product("demo-rim", "Generic Rim", {
+      showroom_only: true,
+      description: "Preview dimensions are illustrative. CC BY 4.0 asset attribution.",
+    });
+    state.list = { data: { results: [CHR, demo] }, isPending: false, isError: false };
+    state.details = { "ch-r": CHR, sr: SR, "demo-rim": demo };
+
+    renderPage();
+
+    expect(state.productRequest).toEqual({ slug: "demo-rim", showroom: true });
+    expect(screen.getByText(/nu este de vânzare/i)).toBeInTheDocument();
+    expect(screen.getByText("Preview dimensions are illustrative. CC BY 4.0 asset attribution.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Vezi produsul" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /AI Studio/i })).not.toBeInTheDocument();
+  });
+
+  it("defaults to a wheel with a 3D model when one is available", () => {
+    const generic = product("generic", "Generic", { has_3d: false, model_3d: null });
+    const modeled = product("modeled", "Modeled");
+    state.list = { data: { results: [generic, modeled] }, isPending: false, isError: false };
+    state.details = { generic, modeled };
+
+    renderPage();
+
+    expect(state.productRequest).toEqual({ slug: "modeled", showroom: true });
   });
 
   it("passes the selected size and product to the viewer for the generic wheel", async () => {

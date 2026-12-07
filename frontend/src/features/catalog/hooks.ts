@@ -4,7 +4,8 @@ import { catalogApi } from "./api";
 
 export const catalogKeys = {
   products: (params: Record<string, string>) => ["catalog", "products", params] as const,
-  product: (slug: string, vehicle?: string) => ["catalog", "product", slug, vehicle ?? null] as const,
+  product: (slug: string, vehicle?: string, showroom = false) =>
+    ["catalog", "product", slug, vehicle ?? null, showroom] as const,
   brands: ["catalog", "brands"] as const,
 };
 
@@ -16,10 +17,10 @@ export function useProducts(params: Record<string, string>) {
   });
 }
 
-export function useProduct(slug: string, vehicle?: string) {
+export function useProduct(slug: string, vehicle?: string, showroom = false) {
   return useQuery({
-    queryKey: catalogKeys.product(slug, vehicle),
-    queryFn: () => catalogApi.product(slug, vehicle),
+    queryKey: catalogKeys.product(slug, vehicle, showroom),
+    queryFn: () => catalogApi.product(slug, vehicle, showroom),
   });
 }
 

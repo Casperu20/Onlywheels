@@ -638,12 +638,13 @@
     "browseCatalog": "Vezi jantele din catalog",
     "productError": "Nu am putut încărca produsul.",
     "viewProduct": "Vezi produsul",
-    "illustrative": "Randare 3D orientativă; culorile reale pot diferi.",
+    "illustrative": "Previzualizare 3D orientativă; geometria jantei, compatibilitatea și culorile reale pot diferi.",
     "viewMode": "Modul previzualizării 3D",
     "wheelOnly": "Doar janta",
     "onCar": "Pe mașină",
     "carModel": "Model de mașină",
     "yourCar": "mașina ta",
+    "demoOnly": "Jantă doar pentru demonstrație — nu este de vânzare.",
     "carModelsError": "Nu am putut încărca modelele 3D de mașini. Previzualizarea jantei rămâne disponibilă."
   }
 }

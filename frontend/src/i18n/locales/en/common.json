@@ -633,12 +633,13 @@
     "browseCatalog": "Browse wheels",
     "productError": "We could not load the product.",
     "viewProduct": "View product",
-    "illustrative": "Indicative 3D render; real colours may differ.",
+    "illustrative": "Indicative 3D preview; model geometry, fitment and real colours may differ.",
     "viewMode": "3D preview mode",
     "wheelOnly": "Wheel only",
     "onCar": "On a car",
     "carModel": "Car model",
     "yourCar": "your car",
+    "demoOnly": "Display-only wheel — not for sale.",
     "carModelsError": "We could not load the 3D car models. Wheel-only preview is still available."
   }
 }

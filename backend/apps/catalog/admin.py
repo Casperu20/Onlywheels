@@ -125,8 +125,8 @@ class CarModel3DAdmin(ModelAdmin):
 
 @admin.register(Product)
 class ProductAdmin(SimpleHistoryAdmin, ModelAdmin):
-    list_display = ("name", "brand", "type", "is_active", "is_featured", "rating_avg")
-    list_filter = ("type", "brand", "is_active", "is_featured")
+    list_display = ("name", "brand", "type", "is_active", "showroom_only", "is_featured", "rating_avg")
+    list_filter = ("type", "brand", "is_active", "showroom_only", "is_featured")
     list_editable = ("is_active", "is_featured")
     search_fields = ("name", "brand__name", "variants__sku")
     prepopulated_fields = {"slug": ("name",)}

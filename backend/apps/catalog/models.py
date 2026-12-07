@@ -97,6 +97,10 @@ class Product(TimeStampedModel):
     description_en = models.TextField("Description (English)", blank=True)
     badge = models.CharField(max_length=20, choices=Badge.choices, blank=True)
     is_active = models.BooleanField(default=True)
+    showroom_only = models.BooleanField(
+        default=False,
+        help_text="Show only in the 3D showroom; hide from the catalogue and purchases.",
+    )
     is_featured = models.BooleanField(default=False)
     # Denormalized, updated by the reviews app.
     rating_avg = models.DecimalField(max_digits=3, decimal_places=2, default=0)
