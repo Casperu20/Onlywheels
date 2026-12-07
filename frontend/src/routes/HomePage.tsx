@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, Box, Check, CreditCard, ShieldCheck, Sparkles, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Box, Check, CreditCard, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -65,24 +65,30 @@ export function HomePage() {
               <br />
               {t("home.title2")} <em className="text-gradient pr-3">{t("home.titleAccent")}</em>
             </h1>
-            <p className="mt-6 max-w-md text-base leading-relaxed text-muted-foreground md:text-lg">{t("home.lead")}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Button asChild size="lg">
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Button
+                asChild
+                size="lg"
+                variant="secondary"
+                className="w-full justify-center bg-electric text-[#07131a] shadow-[0_10px_30px_-12px_rgb(56_214_255/0.55)] hover:bg-electric/90 hover:shadow-[0_14px_36px_-10px_rgb(56_160_255/0.65)] sm:w-[220px]"
+              >
                 <Link to="/catalog">
                   {t("home.ctaCatalog")} <ArrowRight aria-hidden />
                 </Link>
               </Button>
-              <Button asChild size="lg" variant="secondary">
+              <Button asChild size="lg" variant="secondary" className="w-full justify-center sm:w-[220px]">
                 <Link to="/showroom">
                   <Box aria-hidden /> {t("home.ctaShowroom")}
                 </Link>
               </Button>
             </div>
-            <dl className="mt-10 grid max-w-md grid-cols-3 gap-4 border-t border-white/10 pt-6">
+            <dl className="mt-10 grid max-w-md grid-cols-3 items-start gap-4 border-t border-white/10 pt-6">
               {(["fit", "fitting", "delivery"] as const).map((key) => (
-                <div key={key} className="flex flex-col-reverse gap-1">
+                <div key={key} className="flex min-w-0 flex-col-reverse gap-1">
                   <dt className="text-[11px] leading-tight text-muted-foreground">{t(`home.stats.${key}.label`)}</dt>
-                  <dd className="font-display text-3xl leading-none font-extrabold">{t(`home.stats.${key}.value`)}</dd>
+                  <dd className="font-display text-3xl leading-none font-extrabold whitespace-nowrap">
+                    {t(`home.stats.${key}.value`)}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -144,10 +150,10 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="container-page mt-20 grid gap-4 lg:grid-cols-[1.35fr_1fr]" aria-label={t("home.promo.label")}>
+      <section className="container-page mt-20" aria-label={t("home.promo.label")}>
         <Link
           to="/fitting"
-          className="group bg-brand-gradient relative flex min-h-72 flex-col justify-end overflow-hidden rounded-3xl p-7 text-primary-foreground md:p-9"
+          className="group bg-brand-gradient relative flex min-h-72 flex-col justify-end overflow-hidden rounded-3xl p-7 text-primary-foreground md:min-h-[360px] md:p-12"
         >
           <span aria-hidden className="racing-stripes absolute inset-y-0 left-0 w-1/2 opacity-60" />
           <img
@@ -170,24 +176,6 @@ export function HomePage() {
             </span>
           </span>
         </Link>
-        <div className="grid gap-4">
-          <TeaserCard
-            to="/showroom"
-            icon={Box}
-            className="bg-[radial-gradient(ellipse_at_90%_10%,rgb(56_214_255/0.35),transparent_60%)]"
-            title={t("home.promo.showroomTitle")}
-            text={t("home.promo.showroomText")}
-            soon={t("home.promo.soon")}
-          />
-          <TeaserCard
-            to="/ai-studio"
-            icon={Sparkles}
-            className="bg-[radial-gradient(ellipse_at_90%_10%,rgb(167_139_250/0.4),transparent_60%)]"
-            title={t("home.promo.aiTitle")}
-            text={t("home.promo.aiText")}
-            soon={t("home.promo.soon")}
-          />
-        </div>
       </section>
 
       <section className="container-page mt-20" aria-labelledby="featured-title">
@@ -242,9 +230,6 @@ function HeroStage() {
       <HudChip className="bottom-[22%] left-0 md:left-[10%]" tone="success">
         <Check className="size-3.5" aria-hidden /> {t("home.hud.fits")}
       </HudChip>
-      <HudChip className="right-0 bottom-[14%]" tone="primary">
-        {t("home.hud.price")}
-      </HudChip>
     </div>
   );
 }
@@ -255,7 +240,7 @@ function HudChip({
   children,
 }: {
   className?: string;
-  tone?: "default" | "success" | "primary";
+  tone?: "default" | "success";
   children: ReactNode;
 }) {
   return (
@@ -264,7 +249,6 @@ function HudChip({
         "absolute z-10 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-xl backdrop-blur-md",
         tone === "default" && "border-white/15 bg-black/50 text-white",
         tone === "success" && "border-success/40 bg-success/15 text-success",
-        tone === "primary" && "border-primary/50 bg-primary/20 text-[#ffc2a8]",
         className,
       )}
     >
@@ -300,44 +284,5 @@ function SectionHeading({
       </div>
       {action}
     </div>
-  );
-}
-
-function TeaserCard({
-  to,
-  icon: Icon,
-  className,
-  title,
-  text,
-  soon,
-}: {
-  to: string;
-  icon: LucideIcon;
-  className: string;
-  title: string;
-  text: string;
-  soon: string;
-}) {
-  return (
-    <Link
-      to={to}
-      className={cn(
-        "group relative flex flex-col justify-between gap-6 overflow-hidden rounded-3xl border border-white/[0.08] bg-card p-6 transition-all hover:-translate-y-1 hover:border-white/20",
-        className,
-      )}
-    >
-      <span className="flex items-center justify-between">
-        <span className="grid size-11 place-items-center rounded-2xl bg-white/10">
-          <Icon className="size-5" aria-hidden />
-        </span>
-        <span className="rounded-full border border-white/15 px-2.5 py-1 text-[10px] font-bold tracking-[0.15em] uppercase">
-          {soon}
-        </span>
-      </span>
-      <span>
-        <b className="heading-display block text-3xl">{title}</b>
-        <span className="mt-1 block text-sm text-muted-foreground">{text}</span>
-      </span>
-    </Link>
   );
 }

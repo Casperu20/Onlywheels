@@ -35,7 +35,6 @@
     "title1": "A new look.",
     "title2": "The same",
     "titleAccent": "passion.",
-    "lead": "The right wheels change everything. Find your style, see it on your car and transform every drive.",
     "ctaCatalog": "Explore the collection",
     "ctaShowroom": "Enter the showroom",
     "benefits": {
@@ -82,20 +81,14 @@
       }
     },
     "hud": {
-      "fits": "5×112 · fits BMW 3 Series G20",
-      "price": "from 2,250 RON / pc"
+      "fits": "5×112 · fits BMW 3 Series G20"
     },
     "promo": {
       "label": "Services",
       "fittingEyebrow": "Partner fitting",
       "fittingTitle": "Bolt-on ready.",
       "fittingText": "Pick a partner garage at checkout. Your wheels arrive there – you just drive in.",
-      "fittingCta": "See partner garages",
-      "showroomTitle": "3D Showroom",
-      "showroomText": "Spin, zoom and switch finishes in real time.",
-      "aiTitle": "AI Studio",
-      "aiText": "A photo of your car, with the wheels you chose.",
-      "soon": "Soon"
+      "fittingCta": "See partner garages"
     }
   },
   "pages": {
@@ -296,7 +289,8 @@
     "chooseGeneration": "Choose generation",
     "present": "present",
     "findWheels": "Find wheels",
-    "activeHint": "Active car: {{vehicle}}.",
+    "activeLabel": "Active car:",
+    "selectSavedCar": "Choose a saved car",
     "demoHint": "Fitment is checked by PCD, center bore, offset and size.",
     "filteringFor": "Products that fit",
     "removeFilter": "Show all",

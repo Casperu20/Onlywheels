@@ -33,7 +33,7 @@ Auth endpoints (`/api/v1/auth/`):
 |---|---|
 | Vehicles (public) | `GET vehicles/makes/`, `GET vehicles/models/?make=<id>`, `GET vehicles/generations/?model=<id>`, `GET vehicles/generations/<id>/` (includes `fitment`) |
 | My garage (auth) | `GET/POST vehicles/my/`, `PATCH/DELETE vehicles/my/<id>/` |
-| Catalog & 3D showroom (public) | `GET catalog/brands/`, `GET catalog/categories/`, `GET catalog/products/`, `GET catalog/products/?showroom=1` (also includes display-only wheels), `GET catalog/products/<slug>/?vehicle=<generation id>&showroom=1`, `GET catalog/car-models/` |
+| Catalog & 3D showroom (public) | `GET catalog/brands/` (optionally `?type=wheel|tire|set|accessory`), `GET catalog/categories/`, `GET catalog/products/`, `GET catalog/products/?showroom=1` (also includes display-only wheels), `GET catalog/products/<slug>/?vehicle=<generation id>&showroom=1`, `GET catalog/car-models/` |
 | Favorites (auth) | `GET favorites/`, `PUT/DELETE favorites/<product id>/` |
 | Reviews | `GET reviews/?product=<slug>` (public, approved only), `POST reviews/`, `GET reviews/mine/?product=<slug>` |
 | Cart (auth) | `GET/DELETE cart/`, `POST cart/items/`, `PATCH/DELETE cart/items/<id>/`, `POST cart/merge/` (bulk guest-cart merge after login) |

@@ -11,10 +11,13 @@ from apps.catalog.models import Brand, Category, Product, ProductMedia, ProductT
 from apps.inventory.models import StockItem
 
 # DEMO DATA – fictional prices and stock (same spirit as docs/prototype/index.html).
-# Photos: Wikimedia Commons (CC0 / CC BY / CC BY-SA), they only illustrate the product type.
+# Photos: openly licensed Wikimedia Commons/Flickr images (CC0 / CC BY / CC BY-SA).
 PHOTOS = Path(__file__).resolve().parents[2] / "demo_media"
 
-BRANDS = ["BBS", "OZ Racing", "Vossen", "Borbet", "AEZ", "Continental", "Michelin", "OnlyWheels"]
+BRANDS = [
+    "BBS", "OZ Racing", "Vossen", "Borbet", "AEZ", "Enkei", "Sparco", "Dacia", "Audi", "BMW",
+    "Continental", "Michelin", "OnlyWheels",
+]
 
 CATEGORIES = [
     ("jante-aliaj", "Jante aliaj", ProductType.WHEEL),
@@ -120,6 +123,72 @@ PRODUCTS = [
         "variants": [
             wheel("AEZ-STM-18-80-45-5112", "silver", 18, "8.0", 45, "5x112", "66.5", "990", 16),
             wheel("AEZ-STM-19-85-40-5112", "silver", 19, "8.5", 40, "5x112", "66.5", "1150", 12),
+        ],
+    },
+    {
+        "type": ProductType.WHEEL, "brand": "Enkei", "category": "jante-aliaj", "name": "RPF1",
+        "style": "split_spoke", "badge": "new", "photo": "enkei-rpf1",
+        "description": "Jantă sport cu spițe duble și tehnologie MAT, disponibilă în dimensiuni de 14–17 inch.",
+        "description_en": "Twin-spoke sport wheel with MAT technology, available in 14–17 inch sizes.",
+        "variants": [
+            wheel("ENK-RPF1-14-60-38-4100", "silver", 14, "6.0", 38, "4x100", "67.1", "690", 12),
+            wheel("ENK-RPF1-15-70-35-4100", "silver", 15, "7.0", 35, "4x100", "67.1", "790", 16),
+            wheel("ENK-RPF1-16-70-35-4100", "silver", 16, "7.0", 35, "4x100", "67.1", "920", 12),
+            wheel("ENK-RPF1-16-70-40-51143", "silver", 16, "7.0", 40, "5x114.3", "73.1", "920", 12),
+            wheel("ENK-RPF1-17-80-35-51143", "silver", 17, "8.0", 35, "5x114.3", "73.1", "1290", 8),
+        ],
+    },
+    {
+        "type": ProductType.WHEEL, "brand": "Sparco", "category": "jante-aliaj", "name": "Assetto Gara",
+        "style": "multi_spoke", "badge": "new", "photo": "sparco-assetto-gara",
+        "description": "Jantă ușoară cu design sportiv, disponibilă în dimensiuni de 15–17 inch.",
+        "description_en": "Lightweight sport wheel available in 15–17 inch sizes.",
+        "variants": [
+            wheel("SPA-AG-15-65-35-4100", "black", 15, "6.5", 35, "4x100", "67.1", "720", 12),
+            wheel("SPA-AG-16-70-35-4100", "black", 16, "7.0", 35, "4x100", "67.1", "830", 12),
+            wheel("SPA-AG-16-70-45-51143", "black", 16, "7.0", 45, "5x114.3", "73.1", "850", 12),
+            wheel("SPA-AG-17-75-45-5112", "black", 17, "7.5", 45, "5x112", "57.1", "1050", 8),
+        ],
+    },
+    {
+        "type": ProductType.WHEEL, "brand": "BBS", "category": "jante-aliaj", "name": "RS",
+        "style": "mesh", "badge": "new", "photo": "bbs-rs",
+        "description": "Jantă clasică BBS cu design mesh și finisaj cromat.",
+        "description_en": "Classic BBS mesh wheel with a chrome finish.",
+        "variants": [
+            wheel("BBS-RS-15-70-25-4100", "chrome", 15, "7.0", 25, "4x100", "57.1", "1190", 8),
+        ],
+    },
+    {
+        "type": ProductType.WHEEL, "brand": "Dacia", "category": "jante-aliaj",
+        "name": "Duster Extreme Mk2 OEM", "style": "multi_spoke", "badge": "new",
+        "photo": "dacia-duster-extreme",
+        "description": "Jantă OEM de 17 inch fotografiată pe Dacia Duster Extreme Mk2.",
+        "description_en": "17-inch OEM wheel photographed on the Dacia Duster Extreme Mk2.",
+        "variants": [
+            wheel("DAC-DUST-17-65-50-51143", "black", 17, "6.5", 50, "5x114.3", "66.1", "1090", 8),
+        ],
+    },
+    {
+        "type": ProductType.WHEEL, "brand": "Audi", "category": "jante-aliaj",
+        "name": "A3 8V Sport OEM", "style": "five_spoke", "badge": "new",
+        "photo": "audi-a3-8v-sport",
+        "replace_photo": True,
+        "description": "Jantă OEM de 17 inch fotografiată pe Audi A3 Sportback 8V Sport.",
+        "description_en": "17-inch OEM wheel photographed on the Audi A3 Sportback 8V Sport.",
+        "variants": [
+            wheel("AUD-A3-17-75-51-5112", "silver", 17, "7.5", 51, "5x112", "57.1", "1090", 8),
+        ],
+    },
+    {
+        "type": ProductType.WHEEL, "brand": "BMW", "category": "jante-aliaj",
+        "name": "Style 138", "style": "five_spoke", "badge": "new",
+        "photo": "bmw-e60-style-138",
+        "replace_photo": True,
+        "description": "Jantă OEM BMW Style 138 de 17 inch pentru Seria 5 E60/E61.",
+        "description_en": "17-inch BMW Style 138 OEM wheel for the 5 Series E60/E61.",
+        "variants": [
+            wheel("BMW-138-17-75-20-5120", "silver", 17, "7.5", 20, "5x120", "72.6", "1190", 8),
         ],
     },
     {
@@ -262,8 +331,15 @@ class Command(BaseCommand):
                 )
                 StockItem.objects.update_or_create(variant=variant, defaults={"quantity": stock})
                 variant_count += 1
-            if data.get("photo") and not product.media.exists():
-                attach_photo(product, data["photo"])
+            if data.get("photo"):
+                media = product.media.first()
+                credit = json.loads((PHOTOS / "credits.json").read_text(encoding="utf-8"))[
+                    data["photo"]
+                ]
+                if media is None or (
+                    data.get("replace_photo") and media.credit != photo_credit(credit)
+                ):
+                    attach_photo(product, data["photo"])
 
         self.stdout.write(
             self.style.SUCCESS(f"Seeded {len(PRODUCTS)} products with {variant_count} variants.")
@@ -272,11 +348,18 @@ class Command(BaseCommand):
 
 def attach_photo(product: Product, name: str) -> None:
     credit = json.loads((PHOTOS / "credits.json").read_text(encoding="utf-8"))[name]
+    media = product.media.first()
+    if media is None:
+        media = ProductMedia(product=product)
     with (PHOTOS / f"{name}.jpg").open("rb") as fh:
-        ProductMedia.objects.create(
-            product=product,
-            image=File(fh, name=f"{product.slug}.jpg"),
-            alt=f"{product.brand.name} {product.name}",
-            credit=f"{credit['author']} / Wikimedia Commons, {credit['license']} (cropped)"[:200],
-            credit_url=credit["source"],
-        )
+        media.image.save(f"{product.slug}.jpg", File(fh), save=False)
+    media.alt = f"{product.brand.name} {product.name}"
+    media.credit = photo_credit(credit)
+    media.credit_url = credit["source"]
+    media.save()
+
+
+def photo_credit(credit: dict[str, str]) -> str:
+    provider = credit.get("provider", "Wikimedia Commons")
+    author = f"{credit['author']} / {provider}" if provider else credit["author"]
+    return f"{author}, {credit['license']}"[:200]

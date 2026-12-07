@@ -21,6 +21,17 @@ from .serializers import (
 )
 
 
+@extend_schema_view(
+    list=extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "type",
+                OpenApiTypes.STR,
+                description="Limit brands to products of this type.",
+            )
+        ]
+    )
+)
 @extend_schema(tags=["catalog"])
 class BrandViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Brand.objects.filter(products__is_active=True, products__showroom_only=False).distinct()
@@ -28,6 +39,13 @@ class BrandViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = (AllowAny,)
     pagination_class = None
     lookup_field = "slug"
+
+    def get_queryset(self):
+        product_type = self.request.query_params.get("type")
+        product_filters = Q(products__is_active=True, products__showroom_only=False)
+        if product_type:
+            product_filters &= Q(products__type=product_type)
+        return Brand.objects.filter(product_filters).distinct()
 
 
 @extend_schema(tags=["catalog"])

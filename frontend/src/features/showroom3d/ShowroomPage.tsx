@@ -219,6 +219,7 @@ function Configurator({
           name={displayName(product)}
           image={product.image}
           seed={product.slug}
+          style={product.style}
           size={{ diameterIn: variant?.diameter_in, widthIn: variant?.width_in, pcd: variant?.pcd }}
           car={view === "car" ? selectedCar : null}
           view={view}

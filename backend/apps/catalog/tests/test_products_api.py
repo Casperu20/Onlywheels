@@ -10,6 +10,7 @@ from tests.factories import make_generation, make_product, make_tire, make_varia
 pytestmark = pytest.mark.django_db
 
 URL = "/api/v1/catalog/products/"
+BRANDS_URL = "/api/v1/catalog/brands/"
 
 
 def slugs(response) -> list[str]:
@@ -83,6 +84,17 @@ def test_filter_by_type_and_brand(api_client):
     assert slugs(api_client.get(URL, {"type": "tire"})) == [tire.slug]
     assert slugs(api_client.get(URL, {"brand": "bbs"})) == [wheel.slug]
     assert set(slugs(api_client.get(URL, {"brand": "bbs,michelin"}))) == {wheel.slug, tire.slug}
+
+
+def test_brand_list_can_be_filtered_by_product_type(api_client):
+    make_product(type=ProductType.WHEEL, brand="BBS")
+    make_product(type=ProductType.TIRE, brand="Michelin")
+    make_product(type=ProductType.ACCESSORY, brand="OnlyWheels")
+
+    response = api_client.get(BRANDS_URL, {"type": ProductType.ACCESSORY})
+
+    assert response.status_code == 200
+    assert [brand["slug"] for brand in response.json()] == ["onlywheels"]
 
 
 def test_price_range_and_in_stock(api_client):

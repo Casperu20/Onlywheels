@@ -103,5 +103,10 @@ export const catalogApi = {
         ...(showroom ? { showroom: "1" } : {}),
       },
     }),
-  brands: () => apiClient<Brand[]>({ url: `${BASE}/brands/`, method: "GET" }),
+  brands: (type?: ProductType) =>
+    apiClient<Brand[]>({
+      url: `${BASE}/brands/`,
+      method: "GET",
+      ...(type ? { params: { type } } : {}),
+    }),
 };

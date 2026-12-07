@@ -3,7 +3,7 @@ import { Component, lazy, Suspense, useCallback, useMemo, useState, type ReactNo
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
-import type { ProductDetail } from "@/features/catalog/api";
+import type { ProductDetail, WheelStyle } from "@/features/catalog/api";
 import { ProductPhoto } from "@/features/catalog/components/ProductPhoto";
 
 import type { CarViewModel } from "./carGeometry";
@@ -19,9 +19,10 @@ interface WheelViewerProps {
   name: string;
   /** Product photo used when the device has no WebGL. */
   image: string | null;
-  /** Without a GLB, a generic wheel is drawn from the selected size; `seed` (product slug) varies the spokes. */
+  /** Without a GLB, a generic wheel is drawn from the selected size and spoke style. */
   size?: WheelSize;
   seed?: string;
+  style?: WheelStyle | "";
   car?: CarViewModel | null;
   view?: "wheel" | "car";
   onViewChange?: (view: "wheel" | "car") => void;
@@ -36,6 +37,7 @@ export function WheelViewer({
   image,
   size,
   seed = name,
+  style,
   car = null,
   view = "wheel",
   onViewChange = NOOP_VIEW_CHANGE,
@@ -46,7 +48,10 @@ export function WheelViewer({
   const finishMaterials = model?.finish_materials;
   const material = useMemo(() => finishMaterial(finishMaterials, finish), [finishMaterials, finish]);
   const { diameterIn, widthIn, pcd } = size ?? {};
-  const spec = useMemo(() => wheelSpec({ diameterIn, widthIn, pcd, seed }), [diameterIn, widthIn, pcd, seed]);
+  const spec = useMemo(
+    () => wheelSpec({ diameterIn, widthIn, pcd, seed, style }),
+    [diameterIn, widthIn, pcd, seed, style],
+  );
 
   if (!webgl) return <Fallback image={image} name={name} title={t("showroom.noWebglTitle")} text={t("showroom.noWebgl")} />;
 

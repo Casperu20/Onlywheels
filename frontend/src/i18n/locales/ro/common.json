@@ -35,7 +35,6 @@
     "title1": "Un nou look.",
     "title2": "Aceeași",
     "titleAccent": "pasiune.",
-    "lead": "Jantele potrivite schimbă totul. Găsește-ți stilul, vezi-l pe mașina ta și transformă fiecare drum.",
     "ctaCatalog": "Descoperă colecția",
     "ctaShowroom": "Intră în showroom",
     "benefits": {
@@ -82,20 +81,14 @@
       }
     },
     "hud": {
-      "fits": "5×112 · compatibil BMW Seria 3 G20",
-      "price": "de la 2.250 RON / buc"
+      "fits": "5×112 · compatibil BMW Seria 3 G20"
     },
     "promo": {
       "label": "Servicii",
       "fittingEyebrow": "Montaj partener",
       "fittingTitle": "Gata de drum.",
       "fittingText": "Alegi un service partener la checkout. Jantele ajung acolo – tu doar vii cu mașina.",
-      "fittingCta": "Vezi service-urile partenere",
-      "showroomTitle": "Showroom 3D",
-      "showroomText": "Rotește, mărește și schimbă finisajul în timp real.",
-      "aiTitle": "AI Studio",
-      "aiText": "O fotografie a mașinii tale, cu jantele alese.",
-      "soon": "În curând"
+      "fittingCta": "Vezi service-urile partenere"
     }
   },
   "pages": {
@@ -296,7 +289,8 @@
     "chooseGeneration": "Alege generația",
     "present": "prezent",
     "findWheels": "Găsește jantele",
-    "activeHint": "Mașina activă: {{vehicle}}.",
+    "activeLabel": "Mașina activă:",
+    "selectSavedCar": "Alege o mașină salvată",
     "demoHint": "Compatibilitatea se verifică după PCD, alezaj, ET și dimensiuni.",
     "filteringFor": "Produse compatibile cu",
     "removeFilter": "Arată tot",

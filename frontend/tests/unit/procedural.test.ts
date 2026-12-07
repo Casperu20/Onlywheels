@@ -26,6 +26,11 @@ describe("wheelSpec", () => {
     for (const count of counts) expect(SPOKE_OPTIONS).toContain(count);
   });
 
+  it("uses the selected catalog spoke style", () => {
+    expect(wheelSpec({ seed: "rim", style: "y_spoke" })).toMatchObject({ spokeStyle: "y_spoke", spokes: 5 });
+    expect(wheelSpec({ seed: "rim", style: "mesh" })).toMatchObject({ spokeStyle: "mesh", spokes: 10 });
+  });
+
   it("falls back to safe defaults for missing or nonsense sizes", () => {
     const spec = wheelSpec({ diameterIn: null, widthIn: "abc", pcd: "", seed: "" });
     expect(spec).toMatchObject(wheelSpec({ diameterIn: 18, widthIn: 8, pcd: "5x112", seed: "" }));

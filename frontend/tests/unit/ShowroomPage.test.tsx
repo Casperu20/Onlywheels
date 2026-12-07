@@ -39,6 +39,7 @@ vi.mock("@/features/showroom3d/WheelViewer", () => ({
     name,
     image,
     seed,
+    style,
     size,
     car,
     view,
@@ -48,6 +49,7 @@ vi.mock("@/features/showroom3d/WheelViewer", () => ({
     name: string;
     image: string | null;
     seed: string;
+    style: ProductDetail["style"];
     size?: { diameterIn: number | null; widthIn: string | null; pcd: string };
     car: CarModel | null;
     view: "wheel" | "car";
@@ -55,6 +57,7 @@ vi.mock("@/features/showroom3d/WheelViewer", () => ({
     <div
       data-testid="viewer"
       data-seed={seed}
+      data-style={style}
       data-size={size ? `${size.diameterIn}x${size.widthIn} ${size.pcd}` : ""}
       data-view={view}
       data-car={car?.slug ?? ""}
@@ -222,6 +225,16 @@ describe("ShowroomPage", () => {
     expect(screen.getByTestId("viewer")).toHaveAttribute("data-seed", "ch-r");
     await userEvent.selectOptions(screen.getByLabelText("Dimensiune"), "chr-s19");
     expect(screen.getByTestId("viewer")).toHaveAttribute("data-size", "19x8.0 5x112");
+  });
+
+  it("passes the selected wheel's spoke style to the viewer", () => {
+    const styled = product("y-wheel", "Y wheel", { style: "y_spoke" });
+    state.list = { data: { results: [styled] }, isPending: false, isError: false };
+    state.details = { "y-wheel": styled };
+
+    renderPage("/showroom?product=y-wheel");
+
+    expect(screen.getByTestId("viewer")).toHaveAttribute("data-style", "y_spoke");
   });
 
   it("selects the product and variant from the query string", () => {

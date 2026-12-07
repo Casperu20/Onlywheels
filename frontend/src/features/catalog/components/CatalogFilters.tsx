@@ -48,7 +48,7 @@ function FilterGroup({ title, children }: { title: string; children: ReactNode }
 
 export function CatalogFilters({ filters, onChange, onReset }: CatalogFiltersProps) {
   const { t } = useTranslation();
-  const { data: brands } = useBrands();
+  const { data: brands } = useBrands(filters.type);
   const [search, setSearch] = useState(filters.search);
   const [priceMin, setPriceMin] = useState(filters.price_min?.toString() ?? "");
   const [priceMax, setPriceMax] = useState(filters.price_max?.toString() ?? "");
@@ -80,6 +80,10 @@ export function CatalogFilters({ filters, onChange, onReset }: CatalogFiltersPro
       price_min: priceMin ? Number(priceMin) : undefined,
       price_max: priceMax ? Number(priceMax) : undefined,
     });
+  };
+
+  const selectType = (type?: ProductType) => {
+    if (type !== filters.type) onChange({ type, brand: [], diameter: [], finish: [] });
   };
 
   const filterContent = (
@@ -169,11 +173,11 @@ export function CatalogFilters({ filters, onChange, onReset }: CatalogFiltersPro
       {/* Search & Mobile Filter Trigger Bar */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div role="group" aria-label={t("catalog.type")} className="flex flex-wrap gap-2">
-          <Chip active={!filters.type} onClick={() => onChange({ type: undefined })}>
+          <Chip active={!filters.type} onClick={() => selectType(undefined)}>
             {t("catalog.all")}
           </Chip>
           {PRODUCT_TYPES.map((type: ProductType) => (
-            <Chip key={type} active={filters.type === type} onClick={() => onChange({ type })}>
+            <Chip key={type} active={filters.type === type} onClick={() => selectType(type)}>
               {t(`catalog.types.${type}`)}
             </Chip>
           ))}

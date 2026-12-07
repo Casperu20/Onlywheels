@@ -1,12 +1,12 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-import { catalogApi } from "./api";
+import { catalogApi, type ProductType } from "./api";
 
 export const catalogKeys = {
   products: (params: Record<string, string>) => ["catalog", "products", params] as const,
   product: (slug: string, vehicle?: string, showroom = false) =>
     ["catalog", "product", slug, vehicle ?? null, showroom] as const,
-  brands: ["catalog", "brands"] as const,
+  brands: (type?: ProductType) => ["catalog", "brands", type ?? null] as const,
 };
 
 export function useProducts(params: Record<string, string>) {
@@ -24,6 +24,10 @@ export function useProduct(slug: string, vehicle?: string, showroom = false) {
   });
 }
 
-export function useBrands() {
-  return useQuery({ queryKey: catalogKeys.brands, queryFn: catalogApi.brands, staleTime: 30 * 60_000 });
+export function useBrands(type?: ProductType) {
+  return useQuery({
+    queryKey: catalogKeys.brands(type),
+    queryFn: () => catalogApi.brands(type),
+    staleTime: 30 * 60_000,
+  });
 }

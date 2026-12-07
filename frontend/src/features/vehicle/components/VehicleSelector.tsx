@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { cn } from "@/lib/utils";
 
 import type { Generation } from "../api";
 import { useGenerations, useMakes, useModels } from "../hooks";
@@ -13,6 +14,8 @@ interface VehicleSelectorProps {
   onSelect: (generation: Generation) => void;
   submitLabel: string;
   submitIcon?: ReactNode;
+  submitVariant?: "default" | "secondary";
+  submitClassName?: string;
   disabled?: boolean;
   /** Extra actions rendered next to the submit button (receives the current selection). */
   extraActions?: (generation: Generation | undefined) => ReactNode;
@@ -23,6 +26,8 @@ export function VehicleSelector({
   onSelect,
   submitLabel,
   submitIcon,
+  submitVariant,
+  submitClassName,
   disabled,
   extraActions,
 }: VehicleSelectorProps) {
@@ -102,7 +107,12 @@ export function VehicleSelector({
         </NativeSelect>
       </div>
       <div className="flex flex-wrap gap-2 w-full md:w-auto">
-        <Button type="submit" disabled={!selected || disabled} className="w-full md:w-auto">
+        <Button
+          type="submit"
+          variant={submitVariant}
+          disabled={!selected || disabled}
+          className={cn("w-full md:w-auto", submitClassName)}
+        >
           {submitIcon ?? <Car aria-hidden />} {submitLabel}
         </Button>
         {extraActions?.(selected)}

@@ -1,11 +1,12 @@
 import { Bounds, Center, Environment, Lightformer, OrbitControls, useBounds, useGLTF } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo } from "react";
-import { Box3, DoubleSide, Mesh, MeshStandardMaterial, type Material, type Object3D } from "three";
+import { Box3, DoubleSide, Mesh, MeshStandardMaterial, type BufferGeometry, type Material, type Object3D } from "three";
 
 import { fitCarToLength, frontDirection, wheelModelScale, wheelMounts, type Bounds3, type CarViewModel } from "./carGeometry";
 import type { FinishMaterial } from "./materials";
 import { wheelSpec, type WheelSpec } from "./procedural";
+import { removeWheelComponents } from "./wheelGeometry";
 
 /** Draco decoder copied from the `three` package at build time (see vite.config.ts); never a CDN. */
 const DRACO_DECODER = "/draco/";
@@ -128,9 +129,58 @@ function GenericWheel({ spec, material, onReady }: { spec: WheelSpec; material: 
       ))}
       {Array.from({ length: spokes }, (_, index) => (
         <group key={index} rotation={[0, 0, (index * 2 * Math.PI) / spokes]} position={[0, 0, faceZ]}>
-          <mesh material={painted} position={[0, hubRadius + spokeLength / 2 - 0.005, 0]}>
-            <boxGeometry args={[spokeWidth, spokeLength, 0.024]} />
-          </mesh>
+          {spec.spokeStyle === "y_spoke" ? (
+            <>
+              <mesh material={painted} position={[0, hubRadius + spokeLength * 0.26, 0]}>
+                <boxGeometry args={[spokeWidth * 0.72, spokeLength * 0.52, 0.024]} />
+              </mesh>
+              {([-1, 1] as const).map((side) => {
+                const branchLength = spokeLength * 0.52;
+                const branchAngle = 0.55;
+                return (
+                  <mesh
+                    key={side}
+                    material={painted}
+                    position={[
+                      (side * branchLength * Math.sin(branchAngle)) / 2,
+                      hubRadius + spokeLength * 0.52 + (branchLength * Math.cos(branchAngle)) / 2,
+                      0,
+                    ]}
+                    rotation={[0, 0, -side * branchAngle]}
+                  >
+                    <boxGeometry args={[spokeWidth * 0.62, branchLength, 0.024]} />
+                  </mesh>
+                );
+              })}
+            </>
+          ) : spec.spokeStyle === "split_spoke" ? (
+            ([-1, 1] as const).map((side) => (
+              <mesh
+                key={side}
+                material={painted}
+                position={[side * spokeWidth * 0.28, hubRadius + spokeLength / 2 - 0.005, 0]}
+              >
+                <boxGeometry args={[spokeWidth * 0.38, spokeLength * 0.96, 0.024]} />
+              </mesh>
+            ))
+          ) : spec.spokeStyle === "mesh" ? (
+            <>
+              <mesh material={painted} position={[0, hubRadius + spokeLength / 2 - 0.005, 0]}>
+                <boxGeometry args={[spokeWidth, spokeLength, 0.024]} />
+              </mesh>
+              <mesh
+                material={painted}
+                position={[0, hubRadius + spokeLength * 0.72, 0]}
+                rotation={[0, 0, Math.PI / 4]}
+              >
+                <boxGeometry args={[spokeWidth * 0.6, spokeLength * 0.28, 0.024]} />
+              </mesh>
+            </>
+          ) : (
+            <mesh material={painted} position={[0, hubRadius + spokeLength / 2 - 0.005, 0]}>
+              <boxGeometry args={[spokeWidth, spokeLength, 0.024]} />
+            </mesh>
+          )}
         </group>
       ))}
       <mesh material={painted} rotation={[HALF_TURN, 0, 0]} position={[0, 0, faceZ]}>
@@ -185,24 +235,36 @@ function CarScene({
   onReady: () => void;
 }) {
   const { scene } = useGLTF(car.glb_file, DRACO_DECODER);
-  const { object, bounds } = useMemo(() => {
+  const { object, bounds, filteredGeometries } = useMemo(() => {
     const clone = scene.clone(true);
     clone.updateMatrixWorld(true);
     const bounds = boundsOf(new Box3().setFromObject(clone));
+    const sourceLength =
+      car.wheel_anchors.axis === "x" ? bounds.max.x - bounds.min.x : bounds.max.z - bounds.min.z;
     const hideWheelParts = (node: Object3D, inheritedWheel: boolean) => {
       const isWheel = inheritedWheel || isNamedWheelPart(node);
       if (isWheel) node.visible = false;
       node.children.forEach((child) => hideWheelParts(child, isWheel));
     };
     hideWheelParts(clone, false);
-    return { object: clone, bounds };
-  }, [scene]);
+    const filteredGeometries: BufferGeometry[] = [];
+    clone.traverse((node) => {
+      if (!(node instanceof Mesh) || !node.visible) return;
+      const filtered = removeWheelComponents(node.geometry, node.matrixWorld, car.wheel_anchors, sourceLength);
+      if (filtered) {
+        node.geometry = filtered;
+        filteredGeometries.push(filtered);
+      }
+    });
+    return { object: clone, bounds, filteredGeometries };
+  }, [scene, car.wheel_anchors]);
   const transform = useMemo(
     () => fitCarToLength(bounds, Number(car.length_m), car.wheel_anchors.axis),
     [bounds, car.length_m, car.wheel_anchors.axis],
   );
   const mounts = useMemo(() => wheelMounts(car.wheel_anchors, transform), [car.wheel_anchors, transform]);
 
+  useEffect(() => () => filteredGeometries.forEach((geometry) => geometry.dispose()), [filteredGeometries]);
   useEffect(onReady, [onReady]);
 
   return (
