@@ -26,7 +26,9 @@ export function ShowroomPage() {
   const carModels = useCarModels();
   const activeVehicle = useVehicleStore((state) => state.active);
   const activeGeneration = useGeneration(activeVehicle?.id);
-  const showroomProduct = products.data?.results.find((product) => product.has_3d);
+  const showroomProduct =
+    products.data?.results.find((product) => product.showroom_only) ??
+    products.data?.results.find((product) => product.has_3d);
   const slug = searchParams.get("product") ?? showroomProduct?.slug ?? products.data?.results[0]?.slug ?? null;
 
   let body;
