@@ -19,9 +19,14 @@ What to do next, in order. Background: [ARCHITECTURE.md §13](architecture/ARCHI
 >   `onlywheels://checkout/success` deep-link return, web Google Sign-In hidden on native, Service Worker disabled
 >   for Capacitor builds (`CAPACITOR_BUILD=1`), and cross-platform `scripts/android-build.mjs`.
 >
+> **Hosted university demo:** deployed on an Azure VM at `https://onlywheels.tech`. The showroom and AI Studio have
+> been verified there, and Stripe Sandbox checkout plus webhook confirmation work end-to-end. The demo is not
+> configured for real payments. Resend is configured on the VM; password-reset and post-order emails were confirmed
+> delivered. See [VM_HOSTING_RUNBOOK.md](VM_HOSTING_RUNBOOK.md) for deployment status and remaining follow-up.
+>
 > **Still requiring external accounts or hardware:** running the Android debug APK on a physical phone/emulator over
-> an HTTPS tunnel ([ANDROID.md](ANDROID.md)), live sandbox/merchant credentials for Stripe/NETOPIA/SmartBill/Sameday/FAN
-> Courier/Replicate/fal, and optional hosted production deployment.
+> an HTTPS tunnel ([ANDROID.md](ANDROID.md)), and configuring optional SmartBill/Sameday/FAN Courier integrations if
+> those demo flows are needed.
 
 ---
 
@@ -103,15 +108,16 @@ All of these are in the code and do nothing until the variable is set (details: 
 | Images | Demo photos from Wikimedia Commons (`backend/apps/catalog/demo_media`, `frontend/src/assets/demo`); they show the product type, not the exact product. Author + licence are in `credits.json` and shown under each photo | Real supplier photos uploaded in admin (`ProductMedia`); keep the credit fields for licensed photos |
 | Search | `icontains` on name/brand + exact SKU | PostgreSQL full-text/trigram, then Meilisearch |
 | Background jobs | Celery runs inline (eager) in development (`CELERY_TASK_ALWAYS_EAGER=True`); Wheel-Size stale refreshes dispatch background tasks when async | Production compose file runs Redis + worker + beat |
-| Payments | Supports `card_online` (`fake`, Stripe, NETOPIA), `cash_on_delivery` (ramburs), and `pay_at_garage`; no automated API refunds | Refund from the Stripe/NETOPIA dashboard; automate later |
-| Invoices | SmartBill integration is built but disabled until a merchant account is configured (dev issues a local "DEMO" mock-up PDF instead, clearly marked as not a fiscal document); not yet run against the live API; e-Factura status is not automated | Configure SmartBill (see [SETUP.md](SETUP.md)); approved e-Factura workflow |
+| Payments | Supports `card_online` (`fake`, Stripe, NETOPIA), `cash_on_delivery` (ramburs), and `pay_at_garage`; no automated API refunds. The hosted demo's Stripe Sandbox checkout and webhook have been verified; live payments are intentionally not enabled. | Keep the demo in Sandbox; refunds from a provider dashboard or automation are out of scope |
+| Invoices | SmartBill integration is built but not verified against a live account. The hosted Stripe Sandbox can opt into clearly marked, non-fiscal demo PDFs with `SMARTBILL_DEMO=True`; real SmartBill issuance remains disabled and e-Factura status is not automated | Configure SmartBill (see [SETUP.md](SETUP.md)); approved e-Factura workflow |
 | AWB | Sameday and FAN Courier adapters are built and HTTP-mocked tested, but disabled until carrier credentials are configured; not yet run against a carrier sandbox. FAN v2 endpoints and both carriers' status names come from unofficial sources. `SHIPPING_CARRIER=demo` simulates the whole flow without an account (development only) | Configure a carrier (see [SETUP.md](SETUP.md)); run one sandbox AWB and check the status mapping |
-| AI photo studio | Replicate and fal adapters are built and HTTP-mocked tested, but disabled until an API key is configured; not yet run against a real model. The Replicate Kontext price and fal Kontext input fields beyond `prompt`/`image_url` come from documentation, not a live call; costs are estimates (providers do not report them) | Configure a provider (see [SETUP.md](SETUP.md)); run one generation and compare the cost with the provider dashboard |
-| 3D showroom | Wheel and optional car views are implemented. No licensed wheel or car GLBs are shipped: wheels use the code-drawn generic preview until uploaded; the car selector appears after a usable car is uploaded in admin. Car wheel positions are detected from GLB metadata or can be entered manually. The Three.js scene is lazy-loaded on `/showroom` | Upload and credit licensed, Draco-compressed GLBs (see [SETUP.md](SETUP.md)); on Cloudflare Pages + R2 add the R2 CORS rule from [DEPLOYMENT.md](DEPLOYMENT.md) |
+| AI photo studio | Replicate and fal adapters are built and HTTP-mocked tested. The hosted demo's AI Studio has been enabled and verified; API use may incur provider costs. Provider pricing and optional input fields should be checked against the provider account. | Keep provider credentials private and monitor usage; see [VM_HOSTING_RUNBOOK.md](VM_HOSTING_RUNBOOK.md) |
+| 3D showroom | Wheel and optional car views are implemented. No licensed wheel or car GLBs are shipped in Git. The hosted demo has an Admin-uploaded Dacia Duster and wheel model; the Dacia uses manually entered wheel anchors. The Three.js scene is lazy-loaded on `/showroom`, and the deployed CSP permits blob-backed GLB textures. | Upload and credit licensed GLBs through Admin (see [SETUP.md](SETUP.md)); keep production uploads backed up separately from Git |
+| Transactional email | Resend is configured on the VM; the domain is verified and password-reset/post-order delivery has been confirmed. | Monitor Resend events/logs; see [VM_HOSTING_RUNBOOK.md](VM_HOSTING_RUNBOOK.md) |
 | Translations | Backend messages are English unless Django has a Romanian translation | Add `locale/ro` with `makemessages` |
 | Tests | Backend (`pytest`, 399 tests) and frontend (`vitest`, 145 tests) run on PostgreSQL locally and in CI; no browser E2E suite yet | Add Playwright happy-path suite |
 | Bundle size | Latest verified `pnpm build` (2026-12-07): app entry is 712.13 kB (226.24 kB gzip); the lazy `ModelCanvas` chunk is 1,092.85 kB (300.99 kB gzip). Both exceed Vite's 500 kB uncompressed warning threshold. The Three.js viewer is already lazy-loaded and excluded from the PWA precache. | Profile the Rollup module graph and route-level network requests; defer car-only scene code until "On a car" is selected; remove or replace heavy dependencies only when profiling shows a benefit. Compare raw and gzip sizes and check mobile load behavior. Do not use `manualChunks` or raise the warning threshold solely to hide the warning. |
-| Android device run | Capacitor Android project, native JWT auth, Keystore storage, and checkout deep links are built and unit/API-tested; device acceptance requires Android Studio SDK + HTTPS backend URL | Follow the step-by-step device checklist in [ANDROID.md](ANDROID.md) |
+| Android device run | Capacitor Android project, native JWT auth, Keystore storage, and checkout deep links are built and unit/API-tested. The Azure HTTPS backend is available; device acceptance still requires Android Studio SDK/device setup and `https://localhost` in backend CORS. | Follow the step-by-step device checklist in [ANDROID.md](ANDROID.md) |
 | Garage partners | Use Django Admin (restricted) | React portal if needed |
 | Legal | Terms, privacy, cookies and contact pages are **draft texts** (`/legal/*`, `/contact`) | Have them reviewed by a lawyer; add the real company details |
 | Not prepared | Apple login, maps for garages, Django Channels, PostHog analytics | See [ARCHITECTURE.md §13](architecture/ARCHITECTURE.md#13-implementation-status-as-built) |
@@ -119,20 +125,22 @@ All of these are in the code and do nothing until the variable is set (details: 
 ## 4. Next steps (priority order)
 
 ### 4.1 Verify Android debug app on device/emulator
-1. Follow [ANDROID.md](ANDROID.md) to point `VITE_API_URL` at an HTTPS tunnel or staging backend, run `pnpm android:sync` + `pnpm android:run`, and tick off the device acceptance checks.
-2. Replace demo catalog/fitment data where desired; upload licensed wheel/car `.glb` assets in Django Admin for `/showroom`.
+1. Follow [ANDROID.md](ANDROID.md) to allow the Capacitor origin in VM CORS, set `VITE_API_URL=https://onlywheels.tech`, run `pnpm android:sync` + `pnpm android:run`, and tick off the device acceptance checks.
+2. Replace demo catalog/fitment data where desired; upload licensed wheel/car `.glb` assets in Django Admin for a new environment. The Azure demo already has the Dacia Duster and wheel GLBs uploaded.
 
-### 4.2 Deploy the demo on a domain (optional for coursework)
-Follow [DEPLOYMENT.md](DEPLOYMENT.md): either the single-server Docker stack (`infra/docker-compose.prod.yml`) or
-Cloudflare Pages + API on Render/VPS; managed PostgreSQL, Stripe/NETOPIA webhook, Sentry, Resend, R2.
+### 4.2 Hosted demo (deployed)
+The university demo is live at `https://onlywheels.tech` on the Azure VM using the single-server Docker stack
+(`infra/docker-compose.prod.yml`), with Caddy handling HTTPS in front of Compose Nginx. Use the
+[VM hosting runbook](VM_HOSTING_RUNBOOK.md) for deployment updates, backups, and service-specific status.
+Cloudflare Pages + a separately hosted API remains a documented alternative, not the current deployment.
 
 ### 4.3 Phase 2 features (structure already in the code)
 
 | Feature | Where the design notes are | Backend work | Frontend work |
 |---|---|---|---|
 | 3D showroom | `frontend/src/features/showroom3d/` | Done: wheel `Model3D` and admin-managed `CarModel3D`, automatic/manual wheel anchors, and public active-car API | `/showroom` supports wheel-only and car views, active-vehicle matching, URL-synced car/variant selection, generic wheel fallback, attribution, and wheel-only recovery; licensed GLBs remain optional and must be uploaded by the owner |
-| AI photo studio | `backend/apps/ai_studio/services.py`, `providers/` | Upload API with EXIF stripping, per-user quota + global USD budget, Replicate/fal adapters, Celery task, private storage, retention cleanup, GDPR export/erasure implemented; disabled until a provider key is configured | `/ai-studio` page (upload, scene/style, polling history, retry/download/delete) and "Try on your car" link on wheel products implemented |
-| Invoicing (SmartBill + e-Factura) | `backend/apps/invoicing/services.py` | Paid-order task, private PDF storage, owner/staff API, and staff retry implemented; issuance remains disabled until a test account is confirmed (`SMARTBILL_DEMO` issues a local mock-up PDF in dev); e-Factura automation is not supported | Order-page invoice status and authenticated PDF download implemented |
+| AI photo studio | `backend/apps/ai_studio/services.py`, `providers/` | Upload API with EXIF stripping, per-user quota + global USD budget, Replicate/fal adapters, Celery task, private storage, retention cleanup, GDPR export/erasure implemented; local environments need a provider key, and the Azure demo is configured with Azure FLUX | `/ai-studio` page (upload, scene/style, polling history, retry/download/delete) and "Try on your car" link on wheel products implemented |
+| Invoicing (SmartBill + e-Factura) | `backend/apps/invoicing/services.py` | Paid-order task, private PDF storage, owner/staff API, and staff retry implemented; clearly marked non-fiscal demo PDFs are permitted only with Stripe test-mode credentials; real SmartBill issuance remains disabled until an account is confirmed; e-Factura automation is not supported | Order-page invoice status and authenticated PDF download implemented |
 | Courier AWB | `backend/apps/shipping/services.py`, `providers/` | AWB on "processing" (courier orders), private labels, hourly tracking, admin retry/review implemented; disabled until a carrier is configured | Tracking block (carrier, AWB, status, link) on the order page implemented |
 | Netopia + installments | `backend/apps/payments/providers/netopia.py` | Hosted checkout, authenticated callback, and installment persistence implemented; sandbox E2E requires merchant credentials | Existing checkout redirects to NETOPIA; no separate installment-count selector (provider-managed terms must be verified with the merchant account) |
 | PWA | `frontend/vite.config.ts` | — | Done (installable, offline catalog cache); later: push notifications, install prompt UI |
@@ -172,7 +180,7 @@ order/AI status, AR, recommendations, garage partner portal.
 |---|---|---|
 | 4.1 | First run backend, migrations, seed, pytest, CI backend job green | First run frontend, generate API client, typecheck/lint/test, CI frontend job green |
 | 4.1 | Real data import (CSV), product photos in admin | Switch features to the generated client, fix UI issues from the walkthrough |
-| 4.2 | Server/Docker stack, PostgreSQL, env, Stripe webhook, Resend, Sentry, R2 | Cloudflare Pages or nginx image, `VITE_*` values, check CSP in the browser |
+| 4.2 | Azure VM/Compose demo is deployed; maintain PostgreSQL, VM environment, Stripe Sandbox webhook, and finish Resend email setup | Demo is served by the Nginx image; deploy frontend changes with the VM runbook and check CSP. Cloudflare Pages remains an alternative |
 | 4.3 | Invoicing + shipping integrations, AI studio API | 3D showroom, AI studio UI |
 | 4.4 | FCM push, token endpoints | Capacitor project, native adapters, Play Store build |
 

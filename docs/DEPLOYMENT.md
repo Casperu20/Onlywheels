@@ -1,12 +1,14 @@
 # Deployment, Docker & CI
 
-How the code gets from a laptop to production: environments, Docker images, the production stack, the CI
-pipeline and (not yet automated) deployment. Target: a small, cheap setup for the project demo on a real domain,
-e.g. `onlywheels.ro`.
+How the code gets from a laptop to a hosted demo: environments, Docker images, the production stack, CI, and
+manual deployment. The university demo currently runs on an Azure VM at `onlywheels.tech`. For the live
+configuration, current integration status, and day-to-day operations, see the
+[Azure VM hosting runbook](VM_HOSTING_RUNBOOK.md).
 
-> **Status:** the CI workflow (`.github/workflows/ci.yml`) and local PostgreSQL Docker setup are active; the
-> production compose stack (`infra/docker-compose.prod.yml`) is prepared and ready for first VPS/cloud deployment
-> (manual step, §7).
+> **Status:** CI and the local PostgreSQL Docker setup are active. The single-server Docker Compose stack
+> (`infra/docker-compose.prod.yml`) is deployed to the Azure demo VM and updated manually; Cloudflare Pages plus a
+> separately hosted API remains an alternative, not the current hosting setup. The hosted app uses Stripe Sandbox,
+> not live payments. Resend is configured on the VM; password-reset and post-order email delivery have been tested.
 
 ## 0. How it fits together
 
@@ -23,8 +25,8 @@ flowchart LR
 | Django settings | `config.settings.dev` (default of `manage.py`) | `config.settings.test` for pytest, `dev` for the manage.py checks | `config.settings.prod` |
 | Database | PostgreSQL (native, `infra/docker-compose.yml` or Supabase) | PostgreSQL 16 service container | `postgres` container (A) or managed PostgreSQL (B) |
 | Celery | Eager (tasks run inline, no Redis) | Eager | Redis + `worker` + `beat` |
-| Email | Printed to the console | In memory (tests) | Resend via django-anymail |
-| Payments | `fake` (simulated) | `fake` (tests) | `stripe` or `netopia` with live credentials and authenticated callbacks (`fake` is refused) |
+| Email | Printed to the console | In memory (tests) | Resend via django-anymail; configured on the Azure VM, password-reset and post-order email delivery tested |
+| Payments | `fake` (simulated) | `fake` (tests) | Current demo: Stripe Sandbox with authenticated webhook; no live payments. The production settings also support live Stripe or NETOPIA if deliberately configured. |
 | Uploads | `backend/media/` | In memory (tests) | `media` volume (A) or Cloudflare R2 |
 | Frontend | Vite dev server :5173, proxies `/api` and `/media` | `pnpm build` | nginx image (A) or Cloudflare Pages (B) |
 | Logs | Readable console lines | — | JSON lines |
@@ -32,7 +34,7 @@ flowchart LR
 
 All differences are environment variables; the code is the same everywhere ([SETUP.md §9](SETUP.md)).
 
-Two production options are prepared; pick one:
+Two hosting options are documented. The university demo currently uses Option A:
 
 | | Option A – one server with Docker | Option B – managed services |
 |---|---|---|
@@ -43,12 +45,19 @@ Two production options are prepared; pick one:
 | Effort | One `docker compose up`; you run backups and updates | More dashboards, less server work |
 | Files | `infra/docker-compose.prod.yml`, `infra/docker/`, `infra/nginx/` | `frontend/public/_headers`, `_redirects` |
 
-## 1. Domain and DNS (both options)
+## 1. Domain and DNS
 
-1. Buy the domain (ROTLD registrar for `.ro`), set the nameservers to Cloudflare.
-2. Option A: `onlywheels.ro` (and `www`) → server IP, proxied (orange cloud).
-   Option B: `onlywheels.ro` → Cloudflare Pages project, `api` → API host.
-3. SSL/TLS mode **Full (strict)** (Cloudflare Origin Certificate on the server) and "Always use HTTPS".
+### Current Azure VM deployment
+
+- `onlywheels.tech` is registered at Name.com; its root A record points to the Azure VM and `www` is a CNAME to the root.
+- Caddy runs on the VM, terminates HTTPS for both hostnames, and reverse-proxies to `127.0.0.1:8080`.
+- Azure network rules allow public HTTP/HTTPS; SSH should remain restricted to the administrator's current IP.
+- The Compose Nginx service uses `HTTP_PORT=8080`; do not expose that port publicly or change it without updating Caddy.
+- Resend's email DNS records are separate from the website records. Add them without replacing the root A or `www` CNAME.
+
+### Alternative Cloudflare Pages deployment
+
+If moving to Option B, use the Cloudflare Pages/API DNS and TLS configuration described in §4. Do not change the current DNS to that architecture unless intentionally migrating the deployment.
 
 ## 2. Docker images
 
@@ -67,9 +76,9 @@ Two production options are prepared; pick one:
 ## 3. Option A – production stack with Docker Compose
 
 ```
-Cloudflare (TLS) ──► nginx :80 ─┬─ /                     React build (SPA, service worker)
-                                ├─ /api/ /admin/ /static/ ──► web (gunicorn + Django + WhiteNoise) :8000
-                                └─ /media/               ◄── shared "media" volume (unless R2 is used)
+Caddy (host TLS) ──► 127.0.0.1:8080 ──► nginx :80 ─┬─ /                     React build (SPA, service worker)
+                                                    ├─ /api/ /admin/ /static/ ──► web (gunicorn + Django + WhiteNoise) :8000
+                                                    └─ /media/               ◄── shared "media" volume (unless R2 is used)
                      worker (Celery) ─┐
                      beat (Celery)  ──┴──► redis ;  web/worker/beat ──► postgres (volume "postgres-data")
 ```
@@ -101,17 +110,18 @@ the authenticated API.
 - The compose file sets `DJANGO_SETTINGS_MODULE`, `DATABASE_URL`, `CELERY_BROKER_URL`, `CACHE_URL` and
   `CELERY_TASK_ALWAYS_EAGER` itself; these win over the same names in `.env.prod`.
 - Use only letters and digits in `POSTGRES_PASSWORD` – it is put into a URL.
-- For NETOPIA, configure `PAYMENT_PROVIDER=netopia`, `NETOPIA_MODE=live`,
+- For NETOPIA sandbox testing, configure `PAYMENT_PROVIDER=netopia`, `NETOPIA_MODE=sandbox`,
   `NETOPIA_API_KEY`, `NETOPIA_POS_SIGNATURE`, `NETOPIA_PUBLIC_KEY`,
   `NETOPIA_POS_SIGNATURE_SET`, and `NETOPIA_NOTIFY_URL` in the backend environment.
   The notification URL must be the public HTTPS endpoint
   `/api/v1/payments/webhook/netopia/`; the PEM key may be supplied as one line with
   escaped `\n` line breaks. Never pass these credentials as `VITE_*` build arguments.
-- Complete a sandbox checkout and verify its callback before changing to live mode.
+- Complete a sandbox checkout and verify its callback before changing to live mode. Live credentials are not
+  intended for this university demo.
   NETOPIA installment eligibility and terms depend on the merchant/card setup; the
   application does not currently expose a customer-selected installment count.
 
-### 3.3 First deployment
+### 3.3 First deployment on a new server
 
 On a VPS (Ubuntu with Docker Engine + compose plugin):
 
@@ -125,8 +135,10 @@ dc exec web python manage.py seed_demo              # demo data only
 ```
 
 - Same origin for SPA and API → no CORS, `VITE_API_URL` stays empty, cookies are first-party.
-- TLS ends at Cloudflare; nginx forwards `X-Forwarded-Proto`, so Django's HTTPS redirect does not loop.
-  Without Cloudflare, put Caddy or Traefik in front for certificates.
+- For the Azure deployment, configure Caddy on the host for `onlywheels.tech` and `www.onlywheels.tech`, proxying
+  to `127.0.0.1:8080`. The Caddy reverse proxy supplies the forwarded HTTPS scheme to Nginx/Django.
+- Run `seed_demo` only during initial demo setup or when intentionally restoring demo data. Production uploads and
+  database records are not included in Git.
 
 ### 3.4 Operations
 
@@ -134,16 +146,20 @@ dc exec web python manage.py seed_demo              # demo data only
 |---|---|
 | Status | `dc ps` |
 | Logs (JSON lines) | `dc logs -f web worker` |
-| Update to the latest `main` | `git pull && dc up -d --build` (migrations run automatically) |
+| Update to the latest `main` | `git pull --ff-only && dc up -d --build` (migrations run automatically) |
 | Django command | `dc exec web python manage.py <command>` |
 | More workers | `dc up -d --scale worker=2` (never scale `beat`) |
-| Backup | `dc exec -T postgres pg_dump -U onlywheels onlywheels > backup-$(date +%F).sql` (daily cron, copy off the server) |
+| Backup | `dc exec -T postgres pg_dump -U onlywheels onlywheels > backup-$(date +%F).sql` (copy off the server; media needs a separate backup) |
 | Restore | `dc exec -T postgres psql -U onlywheels onlywheels < backup.sql` (into an empty database) |
 | Stop | `dc down` – **`dc down -v` also deletes the database and media volumes** |
 
+If `web` is recreated, recreate `nginx` too because Nginx resolves the Compose `web` upstream when it starts.
+For the Azure-specific commands, service checks, Caddy operations, and current integration status, use the
+[hosting runbook](VM_HOSTING_RUNBOOK.md).
+
 ### 3.5 Trying the production stack locally
 
-Possible on any machine with Docker; useful before the first real deployment. In `infra/.env.prod`:
+Possible on any machine with Docker; useful for testing a separate production-like stack locally. In `infra/.env.prod`:
 
 ```
 POSTGRES_PASSWORD=localtest
@@ -164,8 +180,8 @@ test keys everything works except the payment step.
 ## 4. Option B – Cloudflare Pages + hosted API
 
 ```
-onlywheels.ro      → Cloudflare Pages      (frontend: static build of `frontend/`)
-api.onlywheels.ro  → Render/Railway or VPS (Django + gunicorn, same API image as option A)
+onlywheels.tech      → Cloudflare Pages      (frontend: static build of `frontend/`)
+api.onlywheels.tech  → Render/Railway or VPS (Django + gunicorn, same API image as option A)
                      ├── PostgreSQL (managed)
                      ├── Redis + Celery worker + Celery Beat
                      └── media → Cloudflare R2
@@ -175,37 +191,37 @@ Backend environment: same values as `infra/.env.prod.example`, plus
 
 ```
 DJANGO_SETTINGS_MODULE=config.settings.prod
-DJANGO_ALLOWED_HOSTS=api.onlywheels.ro
+DJANGO_ALLOWED_HOSTS=api.onlywheels.tech
 DATABASE_URL=postgres://...?sslmode=require
 CELERY_BROKER_URL=redis://...
 CACHE_URL=rediscache://...
 CELERY_TASK_ALWAYS_EAGER=False
-CSRF_COOKIE_DOMAIN=.onlywheels.ro          # the SPA must read the csrftoken cookie set by the API
+CSRF_COOKIE_DOMAIN=.onlywheels.tech          # the SPA must read the csrftoken cookie set by the API
 ```
 
 - Build the API from `infra/docker/backend.Dockerfile` (context `backend/`). Start command:
   `python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT`.
   Worker: `celery -A config worker -l info`; beat: `celery -A config beat -l info`.
 - Cloudflare Pages: root directory `frontend`, build command `pnpm install && pnpm build`, output `dist`;
-  environment `VITE_API_URL=https://api.onlywheels.ro`, `VITE_GOOGLE_CLIENT_ID`, `VITE_SENTRY_DSN`.
+  environment `VITE_API_URL=https://api.onlywheels.tech`, `VITE_GOOGLE_CLIENT_ID`, `VITE_SENTRY_DSN`.
 - `frontend/public/_redirects` (SPA routing) and `frontend/public/_headers` (security headers + CSP) are
   picked up by Pages automatically. **Edit the `connect-src` in `_headers`** if the API domain differs from
-  `https://api.onlywheels.ro`.
-- 3D showroom on R2: the viewer downloads `.glb` files with `fetch` from `https://media.onlywheels.ro` (already in
+  `https://api.onlywheels.tech`.
+- 3D showroom on R2: the viewer downloads `.glb` files with `fetch` from `https://media.onlywheels.tech` (already in
   `connect-src`). Add a CORS rule to the R2 bucket (*R2 › bucket › Settings › CORS policy*): allowed origin
-  `https://onlywheels.ro`, method `GET`. Without it the showroom shows "The 3D model could not be loaded".
-- Cookies: `ow_access`/`ow_refresh` (httpOnly, Secure, SameSite=Lax) are set for `api.onlywheels.ro`; both
-  hosts are the same "site" (`onlywheels.ro`), so the browser sends them with the SPA's requests.
+  `https://onlywheels.tech`, method `GET`. Without it the showroom shows "The 3D model could not be loaded".
+- Cookies: `ow_access`/`ow_refresh` (httpOnly, Secure, SameSite=Lax) are set for `api.onlywheels.tech`; both
+  hosts are the same site (`onlywheels.tech`), so the browser sends them with the SPA's requests.
 
 ## 5. External services (both options)
 
 | Service | What to do | Variables |
 |---|---|---|
 | Stripe | Dashboard → Webhooks → `https://<api host>/api/v1/payments/webhook/stripe/`, events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired` | `PAYMENT_PROVIDER=stripe`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` |
-| Google login | OAuth client → add `https://onlywheels.ro` to Authorized JavaScript origins | `GOOGLE_OAUTH_CLIENT_ID`, `VITE_GOOGLE_CLIENT_ID` |
+| Google login | OAuth client → add `https://onlywheels.tech` to Authorized JavaScript origins | `GOOGLE_OAUTH_CLIENT_ID`, `VITE_GOOGLE_CLIENT_ID` |
 | Car database | Wheel-Size API key (Sandbox is for testing only; a public shop needs a paid plan) | `WHEEL_SIZE_API_KEY` |
 | Resend (email) | Verify the domain (SPF/DKIM DNS records), create an API key | `EMAIL_BACKEND=anymail.backends.resend.EmailBackend`, `RESEND_API_KEY`, `DEFAULT_FROM_EMAIL` |
-| Cloudflare R2 | Create a bucket + API token; optional public custom domain `media.onlywheels.ro` | `AWS_STORAGE_BUCKET_NAME`, `AWS_S3_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_CUSTOM_DOMAIN` |
+| Cloudflare R2 | Create a bucket + API token; optional public custom domain `media.onlywheels.tech` | `AWS_STORAGE_BUCKET_NAME`, `AWS_S3_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_CUSTOM_DOMAIN` |
 | AI photo studio | Replicate, fal, or Microsoft Foundry/Azure OpenAI key with a spend limit; on hosted platforms without a persistent disk, a **separate private** R2/S3 bucket (no public domain) | `AI_STUDIO_PROVIDER`, provider key (`REPLICATE_API_TOKEN`, `FAL_KEY`, or `AZURE_OPENAI_API_KEY`), Azure endpoints/deployment names (`AZURE_OPENAI_ENDPOINT` / `AZURE_OPENAI_IMAGE_MODEL` or `AZURE_FLUX_ENDPOINT` / `AZURE_FLUX_DEPLOYMENT`), `AI_STUDIO_DAILY_BUDGET_USD`, `AI_STUDIO_PRIVATE_BUCKET` (reuses the `AWS_*` credentials) |
 | Sentry | Two projects: Django and React | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `VITE_SENTRY_DSN` (build-time) |
 | Uptime | Any monitor on `/api/v1/health/` | — |

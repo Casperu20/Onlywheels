@@ -134,11 +134,13 @@ def test_order_api_flags_demo_invoice_and_serves_its_pdf(demo_order, demo_settin
     assert b"".join(response.streaming_content).startswith(b"%PDF")
 
 
-def test_production_settings_refuse_demo_invoices():
+def test_production_settings_allow_demo_invoices_with_stripe_sandbox():
     env = {
         **os.environ,
         "SMARTBILL_DEMO": "True",
+        "SMARTBILL_ENABLED": "False",
         "PAYMENT_PROVIDER": "stripe",
+        "STRIPE_SECRET_KEY": "sk_test_dummy",
         "SHIPPING_CARRIER": "",
         "DJANGO_SECRET_KEY": "test-only",
         "DATABASE_URL": "sqlite:///:memory:",
@@ -152,5 +154,37 @@ def test_production_settings_refuse_demo_invoices():
         check=False,
     )
 
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"STRIPE_SECRET_KEY": "sk_live_dummy"},
+        {"SMARTBILL_ENABLED": "True"},
+        {"PAYMENT_PROVIDER": "fake"},
+    ],
+    ids=("stripe-live-key", "smartbill-enabled", "non-stripe-payments"),
+)
+def test_production_settings_refuse_demo_invoices_outside_stripe_sandbox(overrides):
+    env = {
+        **os.environ,
+        "SMARTBILL_DEMO": "True",
+        "SMARTBILL_ENABLED": "False",
+        "PAYMENT_PROVIDER": "stripe",
+        "STRIPE_SECRET_KEY": "sk_test_dummy",
+        "SHIPPING_CARRIER": "",
+        "DJANGO_SECRET_KEY": "test-only",
+        "DATABASE_URL": "sqlite:///:memory:",
+        **overrides,
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", "import config.settings.prod"],
+        cwd=BACKEND_DIR,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
     assert result.returncode != 0
-    assert "SMARTBILL_DEMO" in result.stderr

@@ -510,7 +510,8 @@ Django Channels (realtime), PostHog analytics, Flower, mypy.
 | Guest cart | Server cart | Browser `localStorage` cart for guests, bulk-merged (`bulk_create`/`bulk_update`) into server cart on login | No anonymous DB sessions needed |
 | Garage partner portal | Later React portal | Django Admin restricted to the partner's garages | Covers FR9 with no extra UI |
 | App server | Gunicorn + Uvicorn workers (ASGI) | Gunicorn sync workers (WSGI) | No async views or WebSockets yet |
-| Production hosting | Coolify / Render | Two documented options: Docker Compose on one server, or Cloudflare Pages + hosted API | Cheapest for a demo; no extra platform to learn |
+| Production hosting | Coolify / Render | Current university demo: Azure VM with Docker Compose and host-level Caddy; Cloudflare Pages + hosted API remains an alternative | One small server; deployment and operating status are in [VM_HOSTING_RUNBOOK.md](../VM_HOSTING_RUNBOOK.md) |
 | GDPR erasure | — | Blacklist all tokens, purge AI photos, anonymise the user, keep orders | Romanian accounting law requires keeping invoices/orders |
 
-Future steps, known limitations and walkthroughs: [ROADMAP.md](../ROADMAP.md).
+Future steps, known limitations and walkthroughs: [ROADMAP.md](../ROADMAP.md). Current Azure demo operations:
+[VM_HOSTING_RUNBOOK.md](../VM_HOSTING_RUNBOOK.md).

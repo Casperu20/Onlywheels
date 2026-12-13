@@ -362,7 +362,8 @@ SMARTBILL_CIF = env("SMARTBILL_CIF", default="")
 SMARTBILL_SERIES = env("SMARTBILL_SERIES", default="")
 SMARTBILL_TAX_NAME = env("SMARTBILL_TAX_NAME", default="")
 SMARTBILL_MEASURING_UNIT = env("SMARTBILL_MEASURING_UNIT", default="")
-# While SmartBill is disabled, issue a clearly marked mock invoice PDF instead (dev default; refused in production).
+# While SmartBill is disabled, issue a clearly marked mock invoice PDF instead.
+# Production permits it only with Stripe test-mode credentials.
 SMARTBILL_DEMO = env.bool("SMARTBILL_DEMO", default=False)
 
 # --- Courier AWB ------------------------------------------------------------

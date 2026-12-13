@@ -9,6 +9,10 @@ accounts and production services are optional, not setup requirements. For a loc
 the database, backend, and frontend; GitHub/CI and hosted deployment are separate choices, not blockers.
 See [ROADMAP.md](ROADMAP.md) for the scope and [ANDROID.md](ANDROID.md) for Android debug-device setup.
 
+> **Hosted demo:** the university demo is also deployed at `https://onlywheels.tech` on an Azure VM. This does not
+> change the local development steps below. See the [VM hosting runbook](VM_HOSTING_RUNBOOK.md) for the deployed
+> architecture, current service status, deployment, and maintenance instructions.
+
 ## 0. Preparing a new laptop – the whole sequence
 
 > **Note:** The repository is already initialized on GitHub with committed migrations, `backend/uv.lock`,
@@ -380,7 +384,7 @@ Demo vouchers from `seed_demo`: `BINEAIVENIT10` (10% over 500 RON), `ROTI100` (1
 
 The checkout sends `payment.options.installments=0`; it does not present a separate installment-count selector. The callback stores any installment count NETOPIA reports. Confirm how NETOPIA applies this option and which terms are eligible for your sandbox merchant/card setup before offering installments to customers.
 
-For production, use a publicly reachable production HTTPS callback, the live API key/POS signature/public key, and `NETOPIA_MODE=live`. Switch `PAYMENT_PROVIDER=netopia` only after a sandbox checkout and callback have been verified end to end. Keep all credentials in the deployment secret store, never in frontend variables or source control.
+For a future real-commerce launch, use a publicly reachable production HTTPS callback, live API key/POS signature/public key, and `NETOPIA_MODE=live` only after the sandbox flow is verified. This is not the current university-demo setup: the Azure demo remains on Stripe Sandbox, with no live payments intended. Keep all credentials in the deployment secret store, never in frontend variables or source control.
 
 ## 7. Garage partner access
 
@@ -408,7 +412,7 @@ Variables go in `backend/.env` (or `frontend/.env.local` for `VITE_*`); the full
 | SmartBill invoicing | `SMARTBILL_ENABLED`, `SMARTBILL_USER`, `SMARTBILL_TOKEN`, `SMARTBILL_CIF`, `SMARTBILL_SERIES`, `SMARTBILL_TAX_NAME`, `SMARTBILL_MEASURING_UNIT` | Paid orders enqueue invoice issuance; see below before enabling |
 | Courier AWB | `SHIPPING_CARRIER`, `SHIPPING_MODE`, `SAMEDAY_*` or `FAN_COURIER_*` | Courier orders get an AWB when staff mark them "processing"; see below |
 | AI photo studio | `AI_STUDIO_PROVIDER`, `REPLICATE_API_TOKEN` or `FAL_KEY`, `AI_STUDIO_DAILY_*` | Signed-in customers render wheels on a photo of their car; see below |
-| Email (Resend) | `EMAIL_BACKEND=anymail.backends.resend.EmailBackend`, `RESEND_API_KEY` | Real emails instead of the console |
+| Email (Resend) | `EMAIL_BACKEND=anymail.backends.resend.EmailBackend`, `RESEND_API_KEY` | Real emails instead of the console; Azure demo delivery is configured and tested (see [VM_HOSTING_RUNBOOK.md](VM_HOSTING_RUNBOOK.md)) |
 | File storage (R2/S3/MinIO) | `AWS_STORAGE_BUCKET_NAME`, `AWS_S3_ENDPOINT_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_CUSTOM_DOMAIN` | Uploads (product photos, GLB models) go to the bucket |
 
 ### SmartBill invoicing
@@ -430,7 +434,7 @@ SMARTBILL_MEASURING_UNIT=<exact SmartBill unit, e.g. buc>
 
 Confirm the tax name, unit, series, VAT treatment and a test customer with the accountant/merchant before enabling. Once enabled, the paid-order transaction queues issuance after commit. In production, set `CELERY_TASK_ALWAYS_EAGER=False` and keep the Celery worker running; local eager mode runs the task inline. If enqueueing fails, the order remains paid and a pending invoice stays available for a staff retry; the enqueue error is logged.
 
-**Demo invoice (no SmartBill account).** While `SMARTBILL_ENABLED=False`, setting `SMARTBILL_DEMO=True` makes every paid order get a local mock-up invoice instead of a failed one. The mock-up is laid out like a SmartBill invoice (series `DEMO`, number = order number). It carries a "DEMO" watermark and a red banner saying the official SmartBill API is disabled and that it is **not a fiscal document**. No HTTP request is made, and nothing is sent to SmartBill or ANAF. The order page shows the same notice next to the download button. `SMARTBILL_DEMO` defaults to `True` in development and `False` elsewhere, and production settings refuse to start if it is set. To convert an older failed invoice, run the "Retry pending/failed invoice" admin action. Demo invoices stay as they are after the real API is enabled. Only orders paid after that point get real SmartBill invoices.
+**Demo invoice (no SmartBill account).** While `SMARTBILL_ENABLED=False`, setting `SMARTBILL_DEMO=True` makes every paid order get a local mock-up invoice instead of a failed one. The mock-up is laid out like a SmartBill invoice (series `DEMO`, number = order number). It carries a "DEMO" watermark and a red banner saying the official SmartBill API is disabled and that it is **not a fiscal document**. No HTTP request is made, and nothing is sent to SmartBill or ANAF. The order page shows the same notice next to the download button. `SMARTBILL_DEMO` defaults to `True` in development and `False` elsewhere. Production permits it only when `SMARTBILL_ENABLED=False`, `PAYMENT_PROVIDER=stripe`, and `STRIPE_SECRET_KEY` is a test-mode key; production refuses to start otherwise. This is only for the hosted Stripe Sandbox demo, never for live payments or accounting. To convert an older failed invoice, run the "Retry pending/failed invoice" admin action. Demo invoices stay as they are after the real API is enabled. Only orders paid after that point get real SmartBill invoices.
 
 The customer sees invoice status and a download button on the order page. Invoice metadata is available at `GET /api/v1/invoices/{order_number}/`; the PDF endpoint is `GET /api/v1/invoices/{order_number}/pdf/` and requires the order owner or staff authentication. PDFs are kept in the private invoice volume and are not served from the public media URL. Staff can retry pending/failed issuance or PDF retrieval from Django Admin. If an issuance remains in `issuing` for over 30 minutes, staff can move it to `review_required`; search SmartBill by order number and reconcile the provider result before changing state or retrying. Never retry `review_required` automatically, because SmartBill may have created an invoice despite an ambiguous response.
 

@@ -109,8 +109,8 @@ infra/
 ```
 
 `docs/` (architecture, prototype, [SETUP](SETUP.md), [ANDROID](ANDROID.md), [API conventions](api/CONVENTIONS.md),
-[DEPLOYMENT](DEPLOYMENT.md), [ROADMAP](ROADMAP.md)), `.gitignore`, `.dockerignore`, `.editorconfig`,
-`.gitattributes`, `QUICKSTART.md`, `README.md`.
+[DEPLOYMENT](DEPLOYMENT.md), [VM hosting runbook](VM_HOSTING_RUNBOOK.md), [ROADMAP](ROADMAP.md)),
+`.gitignore`, `.dockerignore`, `.editorconfig`, `.gitattributes`, `QUICKSTART.md`, `README.md`.
 
 ### 0.3 Target items not created yet
 
@@ -384,7 +384,8 @@ docs/
 ├── api/CONVENTIONS.md           # API conventions, endpoints, error format
 ├── ANDROID.md                   # Step-by-step Capacitor Android debug build & device acceptance checklist
 ├── SETUP.md                     # Development setup on a new machine
-├── DEPLOYMENT.md                # Environments, Docker images, production stack, CI pipeline, CD options
+├── DEPLOYMENT.md                # Environments, Docker images, production stack, CI pipeline, hosting options
+├── VM_HOSTING_RUNBOOK.md        # Current Azure demo deployment, operations, backups, and service status
 ├── ROADMAP.md                   # Current build status, manual walkthrough, known limitations, next steps
 └── PROJECT_STRUCTURE.md         # This file
 ```

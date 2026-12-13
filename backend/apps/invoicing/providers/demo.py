@@ -2,7 +2,8 @@
 Mock invoice for demos and coursework (SMARTBILL_DEMO=True while SMARTBILL_ENABLED=False).
 
 Nothing is sent to SmartBill or ANAF: the PDF imitates the usual layout of a Romanian invoice and is
-stamped on every part as a demo that is not a fiscal document. Refused by production settings.
+stamped on every part as a demo that is not a fiscal document. Production permits it only with Stripe test-mode
+credentials and while real SmartBill invoicing is disabled.
 """
 
 import unicodedata

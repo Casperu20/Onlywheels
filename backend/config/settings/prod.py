@@ -16,7 +16,7 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 X_FRAME_OPTIONS = "DENY"
-# Needed when the SPA and the API run on different subdomains (e.g. ".onlywheels.ro").
+# Needed when the SPA and the API run on different subdomains (e.g. ".onlywheels.tech").
 CSRF_COOKIE_DOMAIN = env("CSRF_COOKIE_DOMAIN", default=None)
 
 if PAYMENT_PROVIDER == "fake":  # noqa: F405
@@ -24,7 +24,12 @@ if PAYMENT_PROVIDER == "fake":  # noqa: F405
 if SHIPPING_CARRIER == "demo":  # noqa: F405
     raise ImproperlyConfigured("SHIPPING_CARRIER=demo (simulated AWBs) is not allowed in production.")
 if SMARTBILL_DEMO:  # noqa: F405
-    raise ImproperlyConfigured("SMARTBILL_DEMO (mock invoices) is not allowed in production.")
+    if SMARTBILL_ENABLED:  # noqa: F405
+        raise ImproperlyConfigured("SMARTBILL_DEMO=True requires SMARTBILL_ENABLED=False.")
+    if PAYMENT_PROVIDER != "stripe" or not STRIPE_SECRET_KEY.startswith("sk_test_"):  # noqa: F405
+        raise ImproperlyConfigured(
+            "SMARTBILL_DEMO=True is only allowed with Stripe test-mode credentials in production."
+        )
 
 # Static files: compressed + hashed names, served by WhiteNoise (run `collectstatic` on deploy).
 STORAGES = {
