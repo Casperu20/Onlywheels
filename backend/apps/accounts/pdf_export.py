@@ -84,7 +84,7 @@ def personal_data_pdf(data: dict) -> bytes:
     story = [
         Paragraph("OnlyWheels Personal Data Export", title_style),
         Paragraph(
-            "Readable PDF copy. The JSON export preserves the original structured values.",
+            "A readable copy of the personal data associated with your account.",
             note_style,
         ),
     ]

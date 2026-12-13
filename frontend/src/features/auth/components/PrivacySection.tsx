@@ -17,27 +17,19 @@ export function PrivacySection({ user }: { user: User }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const deleteAccount = useDeleteAccount();
-  const [exporting, setExporting] = useState<"json" | "pdf" | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [value, setValue] = useState("");
   const [error, setError] = useState<string>();
 
-  const download = async (format: "json" | "pdf") => {
-    setExporting(format);
+  const download = async () => {
+    setExporting(true);
     try {
-      if (format === "pdf") {
-        await downloadFile(await authApi.exportDataPdf(), "onlywheels-data.pdf");
-      } else {
-        const data = await authApi.exportData();
-        await downloadFile(
-          new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
-          "onlywheels-data.json",
-        );
-      }
+      await downloadFile(await authApi.exportDataPdf(), "onlywheels-data.pdf");
     } catch {
       toast.error(t("auth.genericError"));
     } finally {
-      setExporting(null);
+      setExporting(false);
     }
   };
 
@@ -62,10 +54,7 @@ export function PrivacySection({ user }: { user: User }) {
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">{t("privacy.text")}</p>
       <div className="mt-4 flex flex-wrap gap-3">
-        <Button variant="secondary" disabled={exporting !== null} onClick={() => download("json")}>
-          <Download aria-hidden /> {t("privacy.exportJson")}
-        </Button>
-        <Button variant="secondary" disabled={exporting !== null} onClick={() => download("pdf")}>
+        <Button variant="secondary" disabled={exporting} onClick={download}>
           <Download aria-hidden /> {t("privacy.exportPdf")}
         </Button>
         {!confirming && (

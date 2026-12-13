@@ -97,7 +97,6 @@ export const authApi = {
     apiClient<void>({ url: `${AUTH}/password/reset/`, method: "POST", data: { email } }),
   confirmPasswordReset: (data: PasswordResetConfirmPayload) =>
     apiClient<void>({ url: `${AUTH}/password/reset/confirm/`, method: "POST", data }),
-  exportData: () => apiClient<Record<string, unknown>>({ url: `${AUTH}/me/export/`, method: "GET" }),
   exportDataPdf: () =>
     apiClient<Blob>({ url: `${AUTH}/me/export/pdf/`, method: "GET", responseType: "blob" }),
   deleteAccount: async (data: DeleteAccountPayload) => {

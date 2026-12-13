@@ -57,7 +57,8 @@ describe("PrivacySection", () => {
     const downloadFile = vi.spyOn(native, "downloadFile").mockResolvedValue(undefined);
     renderSection(baseUser);
 
-    await userEvent.click(screen.getByRole("button", { name: "Descarcă datele mele (PDF)" }));
+    expect(screen.queryByRole("button", { name: /JSON/i })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Descarcă datele mele în format PDF" }));
 
     expect(exportPdf).toHaveBeenCalledOnce();
     expect(downloadFile).toHaveBeenCalledWith(pdf, "onlywheels-data.pdf");

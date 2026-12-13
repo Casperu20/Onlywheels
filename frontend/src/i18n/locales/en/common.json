@@ -167,8 +167,7 @@
   "privacy": {
     "title": "Your data",
     "text": "You can download the personal data we keep or delete your account at any time (GDPR).",
-    "exportJson": "Download my data (JSON)",
-    "exportPdf": "Download my data (PDF)",
+    "exportPdf": "Download my data as PDF",
     "delete": "Delete account",
     "deleteWarning": "Addresses, saved cars, favorites and reviews are deleted permanently. Orders are kept anonymised, as required by accounting law.",
     "typeEmail": "Type your email address to confirm",
