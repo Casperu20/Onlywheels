@@ -5,12 +5,12 @@ What to do next, in order. Background: [ARCHITECTURE.md §13](architecture/ARCHI
 
 > **Status:** phases A–I (MVP, Phase-2 integrations, production readiness, and the Capacitor Android shell) are
 > implemented, committed with lock files/migrations/generated OpenAPI types, and verified locally on PostgreSQL 16:
-> - **backend:** `manage.py check`, linear migrations across all apps, **366 pytest tests passing**, `ruff` clean,
+> - **backend:** `manage.py check`, linear migrations across all apps, **399 pytest tests passing**, `ruff` clean,
 >   strict OpenAPI schema validation (`spectacular --validate --fail-on-warn`), `seed_demo` idempotent, declarative
 >   fitment engine, Wheel-Size read-through + stale-while-revalidate sync with atomic bulk make reconciliation,
 >   scoped order reservation expiry, late-payment slot/stock guards, and dual auth (web httpOnly cookies + CSRF and
 >   native `/api/v1/auth/native/*` Bearer JWTs);
-> - **frontend:** `tsc --noEmit` clean, ESLint clean, **19 Vitest suites (128 tests) passing**, Orval OpenAPI client
+> - **frontend:** `tsc --noEmit` clean, ESLint clean, **20 Vitest suites (145 tests) passing**, Orval OpenAPI client
 >   committed in `src/api/generated/` and wired to domain models, integer minor-unit (`bani`) currency math,
 >   single-flight CSRF deduplication, 3D wheel + car showroom (`/showroom`), AI Photo Studio (`/ai-studio`), invoice
 >   downloads + AWB tracking on order pages, and production Vite + Workbox PWA build;
@@ -37,10 +37,10 @@ for setting up a brand-new laptop, follow [SETUP.md §0.1](SETUP.md#01-second-de
 | 2 | Backend dependencies | `cd backend; uv sync` | `.venv` created from `uv.lock` |
 | 3 | Environment | copy `.env.example` → `.env`, set `DATABASE_URL`, `DJANGO_SECRET_KEY` | — |
 | 4 | Migrate & seed | `uv run python manage.py migrate; uv run python manage.py seed_demo` | all migrations applied; 13 car generations, 14 products, 4 garages, 2 vouchers seeded |
-| 5 | Backend checks | `uv run pytest` · `uv run ruff check .` | 366 tests pass, ruff clean |
+| 5 | Backend checks | `uv run pytest` · `uv run ruff check .` | 399 tests pass, ruff clean |
 | 6 | API docs | `uv run python manage.py runserver`, open `/api/docs/` | Swagger UI loads without errors |
 | 7 | Frontend dependencies | `cd frontend; Copy-Item .env.example .env.local; pnpm install` | `node_modules` installed from `pnpm-lock.yaml` |
-| 8 | Frontend checks | `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm build` | 19 test files (128 tests) pass, build succeeds |
+| 8 | Frontend checks | `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm build` | 20 test files (145 tests) pass, build succeeds |
 | 9 | Run the web app | `pnpm dev`, open http://localhost:5173 | home page with vehicle selector |
 | 10 | Android debug app (optional) | follow [ANDROID.md](ANDROID.md) (`pnpm android:sync` · `pnpm android:run`) | app launches on emulator/phone against HTTPS backend |
 
@@ -109,8 +109,8 @@ All of these are in the code and do nothing until the variable is set (details: 
 | AI photo studio | Replicate and fal adapters are built and HTTP-mocked tested, but disabled until an API key is configured; not yet run against a real model. The Replicate Kontext price and fal Kontext input fields beyond `prompt`/`image_url` come from documentation, not a live call; costs are estimates (providers do not report them) | Configure a provider (see [SETUP.md](SETUP.md)); run one generation and compare the cost with the provider dashboard |
 | 3D showroom | Wheel and optional car views are implemented. No licensed wheel or car GLBs are shipped: wheels use the code-drawn generic preview until uploaded; the car selector appears after a usable car is uploaded in admin. Car wheel positions are detected from GLB metadata or can be entered manually. The Three.js scene is lazy-loaded on `/showroom` | Upload and credit licensed, Draco-compressed GLBs (see [SETUP.md](SETUP.md)); on Cloudflare Pages + R2 add the R2 CORS rule from [DEPLOYMENT.md](DEPLOYMENT.md) |
 | Translations | Backend messages are English unless Django has a Romanian translation | Add `locale/ro` with `makemessages` |
-| Tests | Backend (`pytest`, 366 tests) and frontend (`vitest`, 128 tests) run on PostgreSQL locally and in CI; no browser E2E suite yet | Add Playwright happy-path suite |
-| Bundle size | Pages and the Three.js showroom (`ModelCanvas`) are lazy-split; shared core bundle is ~705 KB (~224 KB gzipped) | Acceptable for now; revisit with `manualChunks` if needed |
+| Tests | Backend (`pytest`, 399 tests) and frontend (`vitest`, 145 tests) run on PostgreSQL locally and in CI; no browser E2E suite yet | Add Playwright happy-path suite |
+| Bundle size | Latest verified `pnpm build` (2026-12-07): app entry is 712.13 kB (226.24 kB gzip); the lazy `ModelCanvas` chunk is 1,092.85 kB (300.99 kB gzip). Both exceed Vite's 500 kB uncompressed warning threshold. The Three.js viewer is already lazy-loaded and excluded from the PWA precache. | Profile the Rollup module graph and route-level network requests; defer car-only scene code until "On a car" is selected; remove or replace heavy dependencies only when profiling shows a benefit. Compare raw and gzip sizes and check mobile load behavior. Do not use `manualChunks` or raise the warning threshold solely to hide the warning. |
 | Android device run | Capacitor Android project, native JWT auth, Keystore storage, and checkout deep links are built and unit/API-tested; device acceptance requires Android Studio SDK + HTTPS backend URL | Follow the step-by-step device checklist in [ANDROID.md](ANDROID.md) |
 | Garage partners | Use Django Admin (restricted) | React portal if needed |
 | Legal | Terms, privacy, cookies and contact pages are **draft texts** (`/legal/*`, `/contact`) | Have them reviewed by a lawyer; add the real company details |
@@ -143,7 +143,26 @@ Implemented in `frontend/android/` (`ro.onlywheels.app`), `frontend/src/lib/nati
 - In-app fake checkout routing + `onlywheels://checkout/success?order=...` deep-link listener (`main.tsx`, `deep-links.ts`), web Google Sign-In hidden on native, and `VitePWA` Service Worker disabled on Capacitor builds (`CAPACITOR_BUILD=1`).
 - Remaining optional extensions (outside university demo scope): FCM push notifications (`backend/apps/notifications/push.py`), native Google Sign-In SDK, live gateway app-return deep links, and Play Store release signing ([ANDROID.md §7](ANDROID.md#7-optional-extensions-outside-the-current-university-demo)).
 
-### 4.5 Phase 4 – Scale
+### 4.5 Frontend bundle-size follow-up
+
+The current build succeeds, but Vite warns about the app entry and `ModelCanvas` chunk sizes (see
+[§3.2](#32-still-open)). The viewer is already lazy-loaded, so the next work should reduce work or bytes users
+actually download rather than only rearrange chunks:
+
+1. Inspect the production Rollup module graph and browser network requests to identify what contributes most to
+   the entry and showroom chunks. Record transferred, raw, and gzip sizes before changing code.
+2. Keep the existing route-level and viewer-level lazy loading. Split car-view-only rendering and processing from
+   the wheel-only scene so it is requested only after a visitor selects **On a car**, if the measured savings justify
+   the additional chunk.
+3. Use the profile to identify avoidable Three.js / R3F / Drei features or duplicate dependencies. Replace or defer
+   only those with a demonstrated benefit; don't add manual chunk rules just to make the warning disappear.
+4. Rebuild and compare the measurements. Verify the initial app, first wheel preview, car-view transition, retry,
+   no-WebGL fallback, and PWA behavior; run frontend tests and the production build.
+
+Set explicit size budgets after the baseline and device/network target are agreed; do not increase Vite's warning
+threshold as a substitute for measuring performance.
+
+### 4.6 Phase 4 – Scale
 Meilisearch (`backend/apps/catalog/search_index.py`), Redis caching of fitment results, Django Channels for live
 order/AI status, AR, recommendations, garage partner portal.
 

@@ -53,7 +53,7 @@ src/
 scripts/                           # check-android-env.mjs (VITE_API_URL HTTPS preflight), android-build.mjs (Capacitor
                                    # web build without Service Worker + cross-platform Gradle wrapper)
 android/                           # Capacitor 8 Android project (`ro.onlywheels.app`, splash/icons, deep-link manifest)
-tests/unit/                        # 19 Vitest suites (128 tests): auth, native-auth, native-deep-links, GoogleButton,
+tests/unit/                        # 20 Vitest suites (145 tests): auth, native-auth, native-deep-links, GoogleButton,
                                    # android-config, catalog, cart, checkout, orders (invoice/shipment), showroom3d,
                                    # WheelViewer, AIStudioPage, Header, PrivacySection, chunkReload
 public/                            # Brand logos/marks (.webp/.png), favicons, PWA icons (pwa-192/512, maskable,
@@ -90,7 +90,7 @@ apps/
 ├── invoicing/         # Invoice, SmartBill + demo PDF providers, private PDF streaming
 └── ai_studio/         # AIGeneration, quota + daily budget, EXIF-stripping private storage, providers (Replicate, fal)
 templates/emails/      # password_reset, order_confirmation, order_status, garage_booking (.txt, ro + en)
-tests/                 # factories.py, test_health.py, test_seed.py (+ tests/ inside each app – 366 tests total)
+tests/                 # factories.py, test_health.py, test_seed.py (+ tests/ inside each app – 399 tests total)
 conftest.py            # api_client, user, auth_client fixtures
 .dockerignore
 ```

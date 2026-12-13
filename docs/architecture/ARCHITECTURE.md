@@ -472,8 +472,8 @@ Environments: `local` → `staging` → `production`.
 
 ## 13. Implementation status (as built)
 
-State of the code in the repository. Verified locally on PostgreSQL 16 and in Vitest/pytest (**366 backend tests** +
-**19 Vitest suites / 128 frontend tests** passing, strict OpenAPI validation, production Vite + PWA and Capacitor
+State of the code in the repository. Verified locally on PostgreSQL 16 and in Vitest/pytest (**399 backend tests** +
+**20 Vitest suites / 145 frontend tests** passing, strict OpenAPI validation, production Vite + PWA and Capacitor
 Android web builds); see [SETUP.md](../SETUP.md) and [ANDROID.md](../ANDROID.md).
 
 | Roadmap item | Status |
