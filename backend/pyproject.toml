@@ -30,6 +30,7 @@ dependencies = [
     "sentry-sdk[django,celery]>=2.20",
     "structlog>=25.1",
     "gunicorn>=23.0",
+    "reportlab>=4.4,<5.0",
 ]
 
 [dependency-groups]

@@ -166,6 +166,7 @@ fake payment provider is only for local/development backends; production setting
 - [ ] Register a new account with email and password; the profile shows the new user.
 - [ ] Close the app completely and open it again – you are still signed in.
 - [ ] Log out, then log in again with the same account.
+- [ ] Download an invoice and the JSON/PDF personal-data exports; Android should open its share sheet so you can save or share each file.
 - [ ] The **Continue with Google** button is not shown in the app (expected for now).
 
 **Cart and checkout** (use a dedicated test account)

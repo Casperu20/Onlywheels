@@ -167,7 +167,8 @@
   "privacy": {
     "title": "Datele tale",
     "text": "Poți descărca oricând datele personale pe care le păstrăm sau poți șterge contul (GDPR).",
-    "export": "Descarcă datele mele",
+    "exportJson": "Descarcă datele mele (JSON)",
+    "exportPdf": "Descarcă datele mele (PDF)",
     "delete": "Șterge contul",
     "deleteWarning": "Adresele, mașinile salvate, favoritele și recenziile vor fi șterse definitiv. Comenzile rămân anonimizate, conform legii contabilității.",
     "typeEmail": "Scrie adresa de email pentru confirmare",

@@ -48,6 +48,20 @@ def test_export_requires_login(api_client):
     assert api_client.get("/api/v1/auth/me/export/").status_code == 401
 
 
+def test_pdf_export_contains_personal_data_as_a_download(auth_client, user_data):
+    response = auth_client.get("/api/v1/auth/me/export/pdf/")
+
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/pdf"
+    assert response["Content-Disposition"] == 'attachment; filename="onlywheels-data.pdf"'
+    assert response.content.startswith(b"%PDF")
+    assert len(response.content) > 500
+
+
+def test_pdf_export_requires_login(api_client):
+    assert api_client.get("/api/v1/auth/me/export/pdf/").status_code == 401
+
+
 def test_delete_requires_correct_password(auth_client, user):
     response = auth_client.post("/api/v1/auth/me/delete/", {"password": "wrong"}, format="json")
 

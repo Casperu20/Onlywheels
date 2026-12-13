@@ -161,13 +161,13 @@ export function ProfilePage() {
   if (!user) return null;
 
   return (
-    <section className="container-page flex flex-col gap-8 py-10">
+    <section className="container-page flex min-w-0 flex-col gap-8 py-10">
       <div>
         <p className="text-[10px] font-bold tracking-[2px] text-primary uppercase">{t("account.eyebrow")}</p>
         <h1 className="mt-2 text-4xl font-extrabold md:text-5xl">{t("profile.title")}</h1>
         <p className="mt-2 text-muted-foreground">{t("profile.subtitle")}</p>
       </div>
-      <div className="grid items-start gap-6 lg:grid-cols-[1fr_1.4fr]">
+      <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[1fr_1.4fr]">
         <ProfileForm user={user} />
         <AddressBook />
       </div>
@@ -212,7 +212,7 @@ function ProfileForm({ user }: { user: User }) {
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4 rounded-2xl border border-white/[0.08] bg-card p-6">
+    <form onSubmit={onSubmit} noValidate className="flex min-w-0 flex-col gap-4 rounded-2xl border border-white/[0.08] bg-card p-6">
       <h2 className="text-lg font-bold">{t("profile.details")}</h2>
       <FormField label={t("auth.email")} value={user.email} disabled readOnly />
       <div className="grid gap-4 sm:grid-cols-2">
@@ -263,7 +263,7 @@ function AddressBook() {
   });
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-white/[0.08] bg-card p-6">
+    <div className="flex min-w-0 flex-col gap-4 rounded-2xl border border-white/[0.08] bg-card p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">{t("profile.addresses")}</h2>
         {editing === null && (
@@ -288,11 +288,11 @@ function AddressBook() {
           {addresses.map((address) => (
             <li
               key={address.id}
-              className="flex flex-col gap-3 rounded-xl border border-white/[0.08] p-4 sm:flex-row sm:items-start sm:justify-between"
+              className="flex min-w-0 flex-col gap-3 rounded-xl border border-white/[0.08] p-4 sm:flex-row sm:items-start sm:justify-between"
             >
-              <div className="flex gap-3">
+              <div className="flex min-w-0 gap-3">
                 <MapPin className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
-                <div className="text-sm">
+                <div className="min-w-0 text-sm [overflow-wrap:anywhere]">
                   <p className="font-semibold">
                     {address.full_name}
                     {address.is_default && (
@@ -310,7 +310,7 @@ function AddressBook() {
                   <p className="text-muted-foreground">{address.phone}</p>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-1">
+              <div className="flex min-w-0 flex-wrap gap-1">
                 {!address.is_default && (
                   <Button
                     size="sm"
@@ -378,7 +378,7 @@ function AddressForm({ address, isFirst, onDone }: { address?: Address; isFirst:
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="grid gap-4 rounded-xl border border-primary/30 bg-primary/[0.04] p-4 sm:grid-cols-2">
+    <form onSubmit={onSubmit} noValidate className="grid min-w-0 gap-4 rounded-xl border border-primary/30 bg-primary/[0.04] p-4 sm:grid-cols-2">
       <FormField label={t("checkout.fullName")} autoComplete="name" error={errors.full_name?.message} {...register("full_name")} />
       <FormField label={t("checkout.phone")} type="tel" autoComplete="tel" error={errors.phone?.message} {...register("phone")} />
       <FormField

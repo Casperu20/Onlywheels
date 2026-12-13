@@ -25,7 +25,7 @@ Agreed between frontend and backend. Every new endpoint follows these rules.
 Auth endpoints (`/api/v1/auth/`):
 - **Web (cookie + CSRF):** `register/`, `login/`, `google/`, `refresh/`, `logout/`
 - **Native mobile (Bearer JSON, rate-limited, no cookies/CSRF):** `native/register/`, `native/login/` → `{ user, access, refresh }`, `native/refresh/` → `{ access, refresh }`, `native/logout/` (`204`, blacklists refresh token)
-- **Shared account & GDPR:** `me/`, `password/change/`, `password/reset/`, `password/reset/confirm/`, `me/export/` (GET, JSON with all personal data) and `me/delete/` (POST `{"password"}`, or `{"confirm_email"}` for Google-only accounts – `has_password` in `me/` tells which; blacklists tokens, anonymises the user, keeps orders, `204`).
+- **Shared account & GDPR:** `me/`, `password/change/`, `password/reset/`, `password/reset/confirm/`, `me/export/` (GET, JSON with all personal data), `me/export/pdf/` (GET, readable PDF copy), and `me/delete/` (POST `{"password"}`, or `{"confirm_email"}` for Google-only accounts – `has_password` in `me/` tells which; blacklists tokens, anonymises the user, keeps orders, `204`).
 
 ## Main endpoints
 

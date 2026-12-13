@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { getApiError } from "@/api/errors";
 import { FormField } from "@/components/FormField";
 import { Button } from "@/components/ui/button";
+import { downloadFile } from "@/lib/native";
 
 import { authApi, type User } from "../api";
 import { useDeleteAccount } from "../hooks";
@@ -16,23 +17,27 @@ export function PrivacySection({ user }: { user: User }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const deleteAccount = useDeleteAccount();
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<"json" | "pdf" | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [value, setValue] = useState("");
   const [error, setError] = useState<string>();
 
-  const download = async () => {
-    setExporting(true);
+  const download = async (format: "json" | "pdf") => {
+    setExporting(format);
     try {
-      const data = await authApi.exportData();
-      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
-      const link = Object.assign(document.createElement("a"), { href: url, download: "onlywheels-data.json" });
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (format === "pdf") {
+        await downloadFile(await authApi.exportDataPdf(), "onlywheels-data.pdf");
+      } else {
+        const data = await authApi.exportData();
+        await downloadFile(
+          new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+          "onlywheels-data.json",
+        );
+      }
     } catch {
       toast.error(t("auth.genericError"));
     } finally {
-      setExporting(false);
+      setExporting(null);
     }
   };
 
@@ -51,14 +56,17 @@ export function PrivacySection({ user }: { user: User }) {
   };
 
   return (
-    <section aria-labelledby="privacy-title" className="mt-10 max-w-xl rounded-2xl border border-border p-6">
+    <section aria-labelledby="privacy-title" className="mt-10 w-full min-w-0 max-w-xl rounded-2xl border border-border p-6">
       <h2 id="privacy-title" className="text-lg font-bold">
         {t("privacy.title")}
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">{t("privacy.text")}</p>
       <div className="mt-4 flex flex-wrap gap-3">
-        <Button variant="secondary" disabled={exporting} onClick={download}>
-          <Download aria-hidden /> {t("privacy.export")}
+        <Button variant="secondary" disabled={exporting !== null} onClick={() => download("json")}>
+          <Download aria-hidden /> {t("privacy.exportJson")}
+        </Button>
+        <Button variant="secondary" disabled={exporting !== null} onClick={() => download("pdf")}>
+          <Download aria-hidden /> {t("privacy.exportPdf")}
         </Button>
         {!confirming && (
           <Button variant="destructive" onClick={() => setConfirming(true)}>

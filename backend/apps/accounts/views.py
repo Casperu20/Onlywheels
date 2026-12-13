@@ -1,10 +1,11 @@
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import update_last_login
+from django.http import HttpResponse
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, status, viewsets
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -17,6 +18,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import services
 from .models import Address, User
+from .pdf_export import personal_data_pdf
 from .serializers import (
     AddressSerializer,
     DeleteAccountSerializer,
@@ -257,6 +259,19 @@ class DataExportView(APIView):
     def get(self, request):
         response = Response(services.export_user_data(request.user))
         response["Content-Disposition"] = 'attachment; filename="onlywheels-data.json"'
+        return response
+
+
+@extend_schema(tags=["auth"], responses={(200, "application/pdf"): OpenApiResponse(OpenApiTypes.BINARY)})
+class DataExportPDFView(APIView):
+    """GDPR: download a readable PDF copy of the user's personal data."""
+
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        pdf = personal_data_pdf(services.export_user_data(request.user))
+        response = HttpResponse(pdf, content_type="application/pdf")
+        response["Content-Disposition"] = 'attachment; filename="onlywheels-data.pdf"'
         return response
 
 

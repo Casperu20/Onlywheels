@@ -14,6 +14,7 @@ urlpatterns = [
     path("native/logout/", views.NativeLogoutView.as_view(), name="auth-native-logout"),
     path("me/", views.MeView.as_view(), name="auth-me"),
     path("me/export/", views.DataExportView.as_view(), name="auth-me-export"),
+    path("me/export/pdf/", views.DataExportPDFView.as_view(), name="auth-me-export-pdf"),
     path("me/delete/", views.DeleteAccountView.as_view(), name="auth-me-delete"),
     path("password/change/", views.PasswordChangeView.as_view(), name="auth-password-change"),
     path("password/reset/", views.PasswordResetRequestView.as_view(), name="auth-password-reset"),

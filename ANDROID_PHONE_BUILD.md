@@ -141,6 +141,10 @@ available without rebuilding; frontend/UI changes require running
 `npm exec --yes --package=corepack -- corepack pnpm android:run` again to
 rebuild and reinstall the app.
 
+Invoice and personal-data downloads use Android's share sheet; choose a save or
+share destination when it appears. The personal-data export remains available
+as JSON and also has a readable PDF option.
+
 ## Common fixes
 
 | Error | Fix |

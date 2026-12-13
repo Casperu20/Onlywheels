@@ -93,7 +93,7 @@ All of these are in the code and do nothing until the variable is set (details: 
 | Transactional email (Resend) | django-anymail | `EMAIL_BACKEND=anymail.backends.resend.EmailBackend`, `RESEND_API_KEY` |
 | PWA | `vite-plugin-pwa` in `vite.config.ts`, icons in `frontend/public/` | on in web `pnpm build`; disabled in Capacitor Android builds (`CAPACITOR_BUILD=1`) |
 | Route code splitting | `frontend/src/app/router.tsx` (`lazy`) + `chunkReload.ts` | always on |
-| GDPR export / delete account | `GET /api/v1/auth/me/export/`, `POST /api/v1/auth/me/delete/`, Account page | — |
+| GDPR export / delete account | JSON and PDF downloads via `GET /api/v1/auth/me/export/` and `GET /api/v1/auth/me/export/pdf/`, `POST /api/v1/auth/me/delete/`, Account page | — |
 | 3D model data | `catalog.Model3D` wheel GLBs and `catalog.CarModel3D` car GLBs (admin uploads), public car-model API, `/showroom` wheel/car viewer | Upload licensed assets and credit them (see [SETUP.md](SETUP.md)); no third-party models are bundled |
 | Docker (production) | `infra/docker/*.Dockerfile`, `infra/docker-compose.prod.yml`, `infra/nginx/` | `docker compose … up` |
 | CI | `.github/workflows/ci.yml` | push to GitHub |

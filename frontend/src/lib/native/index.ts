@@ -17,6 +17,7 @@ export {
   registerDeepLinkListener,
   startCheckoutNavigation,
 } from "./deep-links";
+export { downloadFile } from "./download";
 export { requestPushPermission } from "./push";
 export { share } from "./share";
 export { storage } from "./storage";

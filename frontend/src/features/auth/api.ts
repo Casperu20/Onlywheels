@@ -98,6 +98,8 @@ export const authApi = {
   confirmPasswordReset: (data: PasswordResetConfirmPayload) =>
     apiClient<void>({ url: `${AUTH}/password/reset/confirm/`, method: "POST", data }),
   exportData: () => apiClient<Record<string, unknown>>({ url: `${AUTH}/me/export/`, method: "GET" }),
+  exportDataPdf: () =>
+    apiClient<Blob>({ url: `${AUTH}/me/export/pdf/`, method: "GET", responseType: "blob" }),
   deleteAccount: async (data: DeleteAccountPayload) => {
     const response = await apiClient<void>({ url: `${AUTH}/me/delete/`, method: "POST", data });
     if (isNativePlatform()) {

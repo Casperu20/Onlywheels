@@ -10,7 +10,7 @@ import type {
 } from "@/api/generated/model";
 import { apiClient } from "@/api/http";
 import type { Paginated } from "@/features/catalog/api";
-import { isNativePlatform, startCheckoutNavigation } from "@/lib/native";
+import { downloadFile, isNativePlatform, startCheckoutNavigation } from "@/lib/native";
 
 // Canonical types derived from the OpenAPI schema (src/api/generated/model).
 export type OrderStatus = OrderStatusEnum;
@@ -161,14 +161,10 @@ export function useCancelOrder() {
 
 export function useDownloadInvoice() {
   return useMutation({
-    mutationFn: ordersApi.downloadInvoice,
-    onSuccess: (pdf, orderNumber) => {
-      const url = URL.createObjectURL(pdf);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${orderNumber}-invoice.pdf`;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    mutationFn: async (orderNumber: string) => {
+      const pdf = await ordersApi.downloadInvoice(orderNumber);
+      await downloadFile(pdf, `${orderNumber}-invoice.pdf`);
+      return pdf;
     },
   });
 }
