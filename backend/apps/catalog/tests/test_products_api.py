@@ -73,6 +73,10 @@ def test_price_reflects_filtered_variant(api_client):
 
     assert item["min_price"] == "1500.00"
     assert item["cheapest_variant"]["diameter_in"] == 19
+    assert item["diameters"] == [19]
+
+    detail = api_client.get(f"{URL}{product.slug}/").json()
+    assert detail["diameters"] == [17, 19]
 
 
 def test_filter_by_type_and_brand(api_client):

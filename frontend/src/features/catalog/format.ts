@@ -1,4 +1,4 @@
-import type { ProductType, Variant } from "./api";
+import type { ProductListItem, ProductType, Variant } from "./api";
 
 /** "8.0" -> "8", "8.5" -> "8.5" */
 const trimDecimal = (value: string) => String(Number(value));
@@ -21,6 +21,21 @@ export function variantSummary(variant: Variant, type: ProductType): string {
     .filter(Boolean)
     .join(" · ");
   return type === "set" && variant.tire_size ? `${wheel} · ${variant.tire_size}` : wheel;
+}
+
+/**
+ * Subtitle shown on catalog grid cards.
+ * When a wheel or complete set has multiple diameters, list all available sizes (e.g. `17" · 18" · 19"`)
+ * instead of locking the card to a single variant's dimensions.
+ */
+export function cardSpecSummary(product: Pick<ProductListItem, "diameters" | "cheapest_variant" | "type">): string {
+  if ((product.type === "wheel" || product.type === "set") && product.diameters.length > 1) {
+    return [...product.diameters]
+      .sort((a, b) => a - b)
+      .map((d) => `${d}"`)
+      .join(" · ");
+  }
+  return product.cheapest_variant ? variantSummary(product.cheapest_variant, product.type) : "";
 }
 
 /** Wheels and tires are sold per piece (usually 4), sets and accessories per unit. */

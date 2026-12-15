@@ -40,6 +40,7 @@ def annotate_listing(
     cheapest_variant_id / min_price (cheapest matching variant), in_stock, is_favorite.
     All variant filters must be applied to `variants` so they match the *same* variant.
     """
+    filtered_variants = variants is not None
     variants = active_variants() if variants is None else variants
     matching = variants.filter(product=OuterRef("pk"))
     cheapest = matching.order_by("price", "sku")
@@ -49,6 +50,14 @@ def annotate_listing(
         min_price=Subquery(cheapest.values("price")[:1]),
         in_stock=Exists(matching.filter(in_stock_q())),
     )
+    if filtered_variants:
+        products = products.prefetch_related(None).prefetch_related(
+            Prefetch(
+                "variants",
+                queryset=variants.select_related("stock").order_by("price", "sku"),
+            ),
+            "media",
+        )
     if user is not None and user.is_authenticated:
         favorites = Favorite.objects.filter(user=user, product=OuterRef("pk"))
         return products.annotate(is_favorite=Exists(favorites))

@@ -1,5 +1,5 @@
 import type { Variant } from "@/features/catalog/api";
-import { defaultQuantity, variantSummary } from "@/features/catalog/format";
+import { cardSpecSummary, defaultQuantity, variantSummary } from "@/features/catalog/format";
 
 const base: Variant = {
   id: "1",
@@ -51,5 +51,47 @@ describe("defaultQuantity", () => {
     expect(defaultQuantity("wheel")).toBe(4);
     expect(defaultQuantity("tire")).toBe(4);
     expect(defaultQuantity("set")).toBe(1);
+  });
+});
+
+describe("cardSpecSummary", () => {
+  it("lists all available diameters when a product has multiple sizes", () => {
+    expect(
+      cardSpecSummary({
+        type: "wheel",
+        diameters: [19, 17, 18],
+        cheapest_variant: base,
+      }),
+    ).toBe('17" · 18" · 19"');
+  });
+
+  it("falls back to cheapest variant specs when only one diameter exists", () => {
+    expect(
+      cardSpecSummary({
+        type: "wheel",
+        diameters: [19],
+        cheapest_variant: base,
+      }),
+    ).toBe('19" · 8.5J · 5×112 · ET35');
+  });
+
+  it("uses variant label for accessories", () => {
+    expect(
+      cardSpecSummary({
+        type: "accessory",
+        diameters: [],
+        cheapest_variant: { ...base, label: "20 buc · M14×1.5" },
+      }),
+    ).toBe("20 buc · M14×1.5");
+  });
+
+  it("keeps full tire specs even when multiple rim sizes exist", () => {
+    expect(
+      cardSpecSummary({
+        type: "tire",
+        diameters: [17, 18],
+        cheapest_variant: { ...base, tire_size: "225/45 R17", load_index: 94, speed_rating: "Y" },
+      }),
+    ).toBe("225/45 R17 94Y");
   });
 });

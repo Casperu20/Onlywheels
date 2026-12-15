@@ -7,13 +7,14 @@ import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import type { ProductListItem } from "../api";
-import { variantSummary } from "../format";
+import { cardSpecSummary } from "../format";
 import { ProductBadge } from "./ProductBadge";
 import { ProductPhoto } from "./ProductPhoto";
 
 export function ProductCard({ product, vehicle }: { product: ProductListItem; vehicle?: string }) {
   const { t, i18n } = useTranslation();
   const variant = product.cheapest_variant;
+  const specSummary = cardSpecSummary(product);
   const href = `/catalog/${product.slug}${vehicle ? `?vehicle=${vehicle}` : ""}`;
   const locale = i18n.language === "en" ? "en-GB" : "ro-RO";
 
@@ -40,7 +41,7 @@ export function ProductCard({ product, vehicle }: { product: ProductListItem; ve
             {product.name}
           </Link>
         </h3>
-        {variant && <p className="text-xs text-muted-foreground">{variantSummary(variant, product.type)}</p>}
+        {specSummary && <p className="text-xs text-muted-foreground">{specSummary}</p>}
         <p
           className={cn(
             "flex items-center gap-1.5 text-[11px]",
