@@ -1,6 +1,7 @@
 from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import environ
 import structlog
@@ -238,18 +239,24 @@ STORAGES = {
 }
 # Uploads go to S3-compatible storage (Cloudflare R2, AWS S3, MinIO) when a bucket is configured.
 AWS_STORAGE_BUCKET_NAME = env("AWS_STORAGE_BUCKET_NAME", default="")
+AWS_S3_ENDPOINT_URL = env("AWS_S3_ENDPOINT_URL", default="") or None
+_raw_s3_custom_domain = env("AWS_S3_CUSTOM_DOMAIN", default="")
+AWS_S3_CUSTOM_DOMAIN = (
+    _raw_s3_custom_domain.removeprefix("https://").removeprefix("http://").rstrip("/") or None
+)
 if AWS_STORAGE_BUCKET_NAME:
     STORAGES["default"] = {
         "BACKEND": "storages.backends.s3.S3Storage",
         "OPTIONS": {
             "bucket_name": AWS_STORAGE_BUCKET_NAME,
-            "endpoint_url": env("AWS_S3_ENDPOINT_URL", default=None),
+            "endpoint_url": AWS_S3_ENDPOINT_URL,
             "access_key": env("AWS_ACCESS_KEY_ID", default=None),
             "secret_key": env("AWS_SECRET_ACCESS_KEY", default=None),
             "region_name": env("AWS_S3_REGION_NAME", default="auto"),
-            "custom_domain": env("AWS_S3_CUSTOM_DOMAIN", default=None),
+            "custom_domain": AWS_S3_CUSTOM_DOMAIN,
             "querystring_auth": False,
             "file_overwrite": False,
+            "object_parameters": {"CacheControl": "public, max-age=2592000"},
         },
     }
 PRIVATE_INVOICE_ROOT = env("PRIVATE_INVOICE_ROOT", default=str(BASE_DIR / "private-media"))
@@ -259,6 +266,13 @@ PRIVATE_INVOICE_ROOT = env("PRIVATE_INVOICE_ROOT", default=str(BASE_DIR / "priva
 CSP_ENABLED = env.bool("CSP_ENABLED", default=not DEBUG)
 if CSP_ENABLED:
     MIDDLEWARE.append("csp.middleware.CSPMiddleware")
+_csp_connect_src = [SELF]
+if AWS_S3_CUSTOM_DOMAIN:
+    _csp_connect_src.append(f"https://{AWS_S3_CUSTOM_DOMAIN}")
+if AWS_S3_ENDPOINT_URL:
+    _s3_endpoint = urlsplit(AWS_S3_ENDPOINT_URL)
+    if _s3_endpoint.scheme and _s3_endpoint.netloc:
+        _csp_connect_src.append(f"{_s3_endpoint.scheme}://{_s3_endpoint.netloc}")
 CONTENT_SECURITY_POLICY = {
     "DIRECTIVES": {
         "default-src": [SELF],
@@ -267,7 +281,7 @@ CONTENT_SECURITY_POLICY = {
         "style-src": [SELF, UNSAFE_INLINE, "https://cdn.jsdelivr.net"],
         "img-src": [SELF, "data:", "blob:", "https:"],
         "font-src": [SELF, "data:"],
-        "connect-src": [SELF],
+        "connect-src": _csp_connect_src,
         "object-src": [NONE],
         "base-uri": [SELF],
         "form-action": [SELF],
@@ -420,3 +434,7 @@ AI_STUDIO_CHAT_MAX_OUTPUT_TOKENS = env.int("AI_STUDIO_CHAT_MAX_OUTPUT_TOKENS", d
 AZURE_FLUX_ENDPOINT = env("AZURE_FLUX_ENDPOINT", default="")
 AZURE_FLUX_DEPLOYMENT = env("AZURE_FLUX_DEPLOYMENT", default="flux-2-pro")
 AZURE_FLUX_COST_PER_IMAGE_USD = Decimal(env("AZURE_FLUX_COST_PER_IMAGE_USD", default="0.10"))
+
+# Optional CSV/JSON catalog feed URL for scheduled `sync_catalog_feed_task` runs.
+CATALOG_FEED_URL = env("CATALOG_FEED_URL", default="")
+CATALOG_FEED_SYNC_INTERVAL_SECONDS = env.int("CATALOG_FEED_SYNC_INTERVAL_SECONDS", default=21600)
