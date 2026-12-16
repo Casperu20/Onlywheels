@@ -37,24 +37,6 @@
     "titleAccent": "passion.",
     "ctaCatalog": "Explore the collection",
     "ctaShowroom": "Enter the showroom",
-    "benefits": {
-      "fit": {
-        "title": "The right fit",
-        "text": "Search by your car"
-      },
-      "preview": {
-        "title": "See before you choose",
-        "text": "3D Showroom & AI Studio"
-      },
-      "payment": {
-        "title": "Pay your way",
-        "text": "Secure online card payment"
-      },
-      "fitting": {
-        "title": "Road ready",
-        "text": "Fitting at partner garages"
-      }
-    },
     "categoriesTitle": "Any road. Your style.",
     "categoriesText": "Everything you need, down to the last detail.",
     "categories": {
@@ -196,6 +178,7 @@
     "draft": "Draft text for the university demo – not legal advice. Have it reviewed by a lawyer before taking real customers.",
     "updated": "Last updated: October 2026 (draft).",
     "terms": {
+      "draft": "Draft text for the university demo – not legal advice.",
       "title": "Terms and conditions",
       "sections": [
         {

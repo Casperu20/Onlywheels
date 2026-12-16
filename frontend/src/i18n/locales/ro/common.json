@@ -37,24 +37,6 @@
     "titleAccent": "pasiune.",
     "ctaCatalog": "Descoperă colecția",
     "ctaShowroom": "Intră în showroom",
-    "benefits": {
-      "fit": {
-        "title": "Alegerea potrivită",
-        "text": "Căutare după mașina ta"
-      },
-      "preview": {
-        "title": "Vezi înainte să alegi",
-        "text": "Showroom 3D & AI Studio"
-      },
-      "payment": {
-        "title": "Plata, în ritmul tău",
-        "text": "Card online, în siguranță"
-      },
-      "fitting": {
-        "title": "Pregătit de drum",
-        "text": "Montaj la service-uri partenere"
-      }
-    },
     "categoriesTitle": "Orice drum. Stilul tău.",
     "categoriesText": "Tot ce ai nevoie, de la jante până la ultimul detaliu.",
     "categories": {
@@ -196,6 +178,7 @@
     "draft": "Text provizoriu pentru demo-ul universitar – nu reprezintă consultanță juridică. Verificați-l cu un avocat înainte de clienți reali.",
     "updated": "Ultima actualizare: octombrie 2026 (draft).",
     "terms": {
+      "draft": "Text provizoriu pentru demo-ul universitar – nu reprezintă consultanță juridică.",
       "title": "Termeni și condiții",
       "sections": [
         {

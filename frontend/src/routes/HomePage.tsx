@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, Box, Check, CreditCard, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Box, Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -21,13 +21,6 @@ const FEATURED_PARAMS = { featured: "true", page_size: "8" };
 type PhotoName = keyof typeof credits;
 
 const creditText = (name: PhotoName) => `${credits[name].author}, ${credits[name].license}`;
-
-const benefits: { key: string; icon: LucideIcon; tone: string }[] = [
-  { key: "fit", icon: ShieldCheck, tone: "bg-primary/15 text-primary" },
-  { key: "preview", icon: Box, tone: "bg-electric/15 text-electric" },
-  { key: "payment", icon: CreditCard, tone: "bg-violet-400/15 text-violet-300" },
-  { key: "fitting", icon: Wrench, tone: "bg-success/15 text-success" },
-];
 
 const categoryTiles: Record<ProductType, { photo: string; credit: PhotoName }> = {
   wheel: { photo: wheelPhoto, credit: "bbs-ch-r" },
@@ -98,22 +91,19 @@ export function HomePage() {
 
         <div className="container-page relative">
           <FindWheelsPanel />
-          <ul className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-            {benefits.map(({ key, icon: Icon, tone }) => (
-              <li
-                key={key}
-                className="flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-card/60 p-4 backdrop-blur"
-              >
-                <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", tone)}>
-                  <Icon className="size-5" aria-hidden />
-                </span>
-                <div>
-                  <b className="block text-sm">{t(`home.benefits.${key}.title`)}</b>
-                  <small className="text-xs text-muted-foreground">{t(`home.benefits.${key}.text`)}</small>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-8">
+            <p className="mb-4 flex items-center gap-3 text-xs font-bold tracking-[0.2em] text-primary">
+              00
+              <span aria-hidden className="bg-brand-gradient h-px w-10" />
+            </p>
+            <img
+              src="/home-wheel-fitment-banner.webp"
+              alt="We don't judge your search history, only your wheel fitment."
+              loading="lazy"
+              decoding="async"
+              className="block h-auto w-full"
+            />
+          </div>
         </div>
       </section>
 
